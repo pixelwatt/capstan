@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Feed",
+  "description": "One connection between an org and one outside calendar.",
+  "x-audience": "feed_manager",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "org": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "feed_manager"
+    },
+    "source": {
+      "type": "string",
+      "description": "A source key",
+      "x-audience": "feed_manager"
+    },
+    "settings": {
+      "type": "object",
+      "description": "The values for the source's fields",
+      "x-audience": "feed_manager"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "active",
+        "paused"
+      ],
+      "description": "Pending until an admin approves it",
+      "readOnly": true,
+      "x-audience": "feed_manager"
+    },
+    "paused_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "member",
+        "admin",
+        "system",
+        null
+      ],
+      "description": "system when no calendar plugin is active. A member cannot resume an admin's pause",
+      "readOnly": true,
+      "x-audience": "feed_manager"
+    },
+    "pause_note": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "failing": {
+      "type": "boolean",
+      "readOnly": true,
+      "x-audience": "feed_manager"
+    },
+    "redirects_to_source": {
+      "type": "boolean",
+      "description": "Fixed by the source, except where the source leaves the choice to each feed",
+      "x-audience": "feed_manager"
+    },
+    "key": {
+      "type": "string",
+      "enum": [
+        "none",
+        "org",
+        "site"
+      ],
+      "description": "Which key it pulls with. The key itself is set through the credentials routes",
+      "readOnly": true,
+      "x-audience": "feed_manager"
+    },
+    "consent": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/consent"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "For a source that needs consent: who agreed and when",
+      "readOnly": true,
+      "x-audience": "feed_manager"
+    },
+    "last_pull_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "readOnly": true,
+      "x-audience": "feed_manager"
+    },
+    "last_success_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "readOnly": true,
+      "x-audience": "feed_manager"
+    },
+    "next_pull_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "readOnly": true,
+      "x-audience": "feed_manager"
+    },
+    "last_error": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "A short reason for the last failed pull",
+      "readOnly": true,
+      "x-audience": "feed_manager"
+    },
+    "manual_syncs_left": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "For today. Null when there is no limit",
+      "readOnly": true,
+      "x-audience": "feed_manager"
+    }
+  },
+  "required": [
+    "org",
+    "source",
+    "settings",
+    "state",
+    "paused_by",
+    "failing",
+    "redirects_to_source",
+    "key",
+    "consent",
+    "last_pull_at",
+    "last_success_at",
+    "next_pull_at",
+    "last_error",
+    "manual_syncs_left"
+  ],
+  "$defs": {
+    "consent": {
+      "type": "object",
+      "properties": {
+        "agreed_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "agreed_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "agreed_by",
+        "agreed_at"
+      ]
+    }
+  }
+}

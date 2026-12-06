@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Contact and org link",
+  "description": "Everything an org knows about a contact hangs from this.",
+  "x-audience": "admin",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "contact": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "org": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "origin": {
+      "type": "string",
+      "description": "How the link began",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "consent": {
+      "type": "string",
+      "enum": [
+        "never_asked",
+        "subscribed",
+        "unsubscribed"
+      ],
+      "description": "Mailing consent given to this org",
+      "x-audience": "admin"
+    },
+    "consent_source": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Where the consent was recorded",
+      "x-audience": "admin"
+    },
+    "consent_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "readOnly": true,
+      "x-audience": "admin"
+    }
+  },
+  "required": [
+    "contact",
+    "org",
+    "origin",
+    "consent",
+    "consent_source",
+    "consent_at"
+  ]
+}

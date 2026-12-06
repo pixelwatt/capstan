@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    name: Contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            contract/package-lock.json
+      - run: npm ci
+      # Records match the schemas, service methods match the routes, contract/ matches its manifest.
+      - run: npm run check:contract
+      # The contract's own checks, so that a bad sync cannot pass.
+      - run: npm run contract:verify
+
+  static:
+    name: Coding standards and static analysis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          # The lowest supported version, so that newer syntax is caught.
+          php-version: '8.1'
+          coverage: none
+          tools: composer:v2
+      - uses: ramsey/composer-install@v3
+      - run: composer lint
+      - run: composer analyse
+
+  unit:
+    name: Unit tests, PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every version from the floor to the newest release.
+        php: ['8.1', '8.2', '8.3', '8.4', '8.5', '8.6']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer:v2
+      - uses: ramsey/composer-install@v3
+      - run: composer test
+
+  wordpress:
+    name: WordPress ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest supported pair and the newest. The integration suite, when it arrives,
+        # widens this to every PHP version and to WordPress 7.0 plus the two newest releases.
+        include:
+          - name: 7.0 on PHP 8.1
+            php: '8.1'
+            core: '"WordPress/WordPress#7.0-branch"'
+          - name: latest on PHP 8.5
+            php: '8.5'
+            core: 'null'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Choose the WordPress and PHP versions
+        env:
+          CORE: ${{ matrix.core }}
+          PHP: ${{ matrix.php }}
+        run: |
+          printf '{ "core": %s, "phpVersion": "%s" }\n' "$CORE" "$PHP" > .wp-env.override.json
+      - run: npm run env:start
+      - name: The four plugins activate
+        run: |
+          active="$(npx wp-env run cli wp plugin list --status=active --field=name)"
+          echo "$active"
+          for plugin in capstan helm capstan-events capstan-test-addon; do
+            echo "$active" | tr -d '\r' | grep -qx "$plugin" || { echo "::error::$plugin is not active"; exit 1; }
+          done
+      - name: Nothing was written to the debug log
+        run: |
+          if npx wp-env run cli test -s wp-content/debug.log; then
+            npx wp-env run cli cat wp-content/debug.log
+            echo "::error::WordPress logged errors while the plugins loaded"
+            exit 1
+          fi

@@ -1,0 +1,190 @@
+{
+  "description": "Every capability. A capability's name never changes once shipped. A site admin passes every check.",
+  "capabilities": [
+    {
+      "name": "capstan.org.edit",
+      "plugin": "capstan",
+      "scope": "org",
+      "opens": "Change the org's fields, social accounts and contact email. Add, change and remove its locations. Read the org's edit history.",
+      "roles": [
+        "org_manager"
+      ],
+      "used_in_v1": true,
+      "routes": [
+        "capstan/v1 PATCH /orgs/{id}",
+        "capstan/v1 POST /orgs/{id}/locations",
+        "capstan/v1 PATCH /locations/{id}",
+        "capstan/v1 DELETE /locations/{id}",
+        "capstan/v1 GET /orgs/{id}/history"
+      ],
+      "request_types": []
+    },
+    {
+      "name": "capstan.members.manage",
+      "plugin": "capstan",
+      "scope": "org",
+      "opens": "See each member's email, status and roles, and the open invitations. Invite a person, withdraw an invitation, ask for a member's removal, and assign roles.",
+      "roles": [
+        "org_manager"
+      ],
+      "used_in_v1": true,
+      "routes": [
+        "capstan/v1 POST /orgs/{id}/invitations",
+        "capstan/v1 DELETE /invitations/{id}",
+        "capstan/v1 PATCH /orgs/{id}/members/{member}"
+      ],
+      "request_types": [
+        "capstan.invitation",
+        "capstan.member_removal"
+      ]
+    },
+    {
+      "name": "capstan.org.archive",
+      "plugin": "capstan",
+      "scope": "org",
+      "opens": "Ask for the org to be archived.",
+      "roles": [
+        "org_manager"
+      ],
+      "used_in_v1": true,
+      "routes": [],
+      "request_types": [
+        "capstan.org_archive"
+      ]
+    },
+    {
+      "name": "capstan.contact.view",
+      "plugin": "capstan",
+      "scope": "org",
+      "opens": "Registered for Capstan CRM. No route uses it in v1.",
+      "roles": [],
+      "used_in_v1": false,
+      "routes": [],
+      "request_types": []
+    },
+    {
+      "name": "capstan.contact.edit",
+      "plugin": "capstan",
+      "scope": "org",
+      "opens": "Registered for Capstan CRM. No route uses it in v1.",
+      "roles": [],
+      "used_in_v1": false,
+      "routes": [],
+      "request_types": []
+    },
+    {
+      "name": "capstan.contact.export",
+      "plugin": "capstan",
+      "scope": "org",
+      "opens": "Registered for Capstan CRM. No route uses it in v1.",
+      "roles": [],
+      "used_in_v1": false,
+      "routes": [],
+      "request_types": []
+    },
+    {
+      "name": "capstan.activity.view",
+      "plugin": "capstan",
+      "scope": "org",
+      "opens": "Registered for Capstan CRM. No route uses it in v1.",
+      "roles": [],
+      "used_in_v1": false,
+      "routes": [],
+      "request_types": []
+    },
+    {
+      "name": "helm.listing.edit",
+      "plugin": "helm",
+      "scope": "org",
+      "opens": "Change the org's listing and read its edit history.",
+      "roles": [
+        "listing_editor",
+        "org_manager"
+      ],
+      "used_in_v1": true,
+      "routes": [
+        "helm/v1 PATCH /listings/{id}",
+        "helm/v1 GET /listings/{id}/history"
+      ],
+      "request_types": []
+    },
+    {
+      "name": "helm.terms.propose",
+      "plugin": "helm",
+      "scope": "org",
+      "opens": "Propose a term and cancel a proposal.",
+      "roles": [
+        "listing_editor",
+        "org_manager"
+      ],
+      "used_in_v1": true,
+      "routes": [
+        "helm/v1 POST /taxonomies/{taxonomy}/proposals"
+      ],
+      "request_types": [
+        "helm.proposed_term"
+      ]
+    },
+    {
+      "name": "events.event.edit",
+      "plugin": "events",
+      "scope": "org, or one events.event",
+      "opens": "Create, edit, cancel and remove the org's events, and settle duplicate pairs. It can be bound to one event.",
+      "roles": [
+        "events_editor",
+        "feed_manager",
+        "org_manager"
+      ],
+      "used_in_v1": true,
+      "routes": [
+        "capstan-events/v1 POST /events",
+        "capstan-events/v1 PATCH /events/{id}",
+        "capstan-events/v1 POST /events/{id}/cancel",
+        "capstan-events/v1 DELETE /events/{id}",
+        "capstan-events/v1 GET /duplicates",
+        "capstan-events/v1 POST /duplicates/{id}/resolve"
+      ],
+      "request_types": []
+    },
+    {
+      "name": "events.feed.manage",
+      "plugin": "events",
+      "scope": "org",
+      "opens": "List, add, edit, test, pause, resume and remove feeds, ask for a resume, and run a manual sync.",
+      "roles": [
+        "feed_manager",
+        "org_manager"
+      ],
+      "used_in_v1": true,
+      "routes": [
+        "capstan-events/v1 GET /feeds",
+        "capstan-events/v1 POST /feeds",
+        "capstan-events/v1 PATCH /feeds/{id}",
+        "capstan-events/v1 DELETE /feeds/{id}",
+        "capstan-events/v1 POST /feeds/{id}/test",
+        "capstan-events/v1 POST /feeds/{id}/pause",
+        "capstan-events/v1 POST /feeds/{id}/resume",
+        "capstan-events/v1 POST /feeds/{id}/resume-requests",
+        "capstan-events/v1 POST /feeds/{id}/sync"
+      ],
+      "request_types": [
+        "events.new_feed",
+        "events.feed_resume"
+      ]
+    },
+    {
+      "name": "events.feed.key",
+      "plugin": "events",
+      "scope": "org",
+      "opens": "Set, replace and remove a key in a slot that Capstan Events declares.",
+      "roles": [
+        "feed_manager",
+        "org_manager"
+      ],
+      "used_in_v1": true,
+      "routes": [],
+      "request_types": [],
+      "credential_slots": "Every slot that Capstan Events declares"
+    }
+  ]
+}

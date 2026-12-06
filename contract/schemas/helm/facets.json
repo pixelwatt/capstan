@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Facets",
+  "description": "Added to the answer of GET /listings: for each filter, each option and how many listings it would give.",
+  "type": "object",
+  "properties": {
+    "facets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/facet"
+      }
+    }
+  },
+  "required": [
+    "facets"
+  ],
+  "$defs": {
+    "facet": {
+      "type": "object",
+      "properties": {
+        "filter": {
+          "type": "string",
+          "description": "A taxonomy key or a field name"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/option"
+          }
+        }
+      },
+      "required": [
+        "filter",
+        "options"
+      ]
+    },
+    "option": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "value",
+        "label",
+        "count"
+      ]
+    }
+  }
+}

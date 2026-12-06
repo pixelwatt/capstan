@@ -1,0 +1,17 @@
+apis:
+  capstan:
+    root: openapi/capstan-v1.yaml
+  helm:
+    root: openapi/helm-v1.yaml
+  capstan-events:
+    root: openapi/capstan-events-v1.yaml
+
+extends:
+  - recommended
+
+rules:
+  # Every route answers errors in one shape through the default response (rule 11).
+  operation-4xx-response: off
+  # The descriptions live in RULES.md and in the schemas.
+  tag-description: off
+  info-contact: off

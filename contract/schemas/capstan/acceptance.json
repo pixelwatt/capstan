@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Acceptance",
+  "description": "Which version of a document a person accepted or was shown.",
+  "x-audience": "self",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "contact": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "self"
+    },
+    "account": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "self"
+    },
+    "org": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "self"
+    },
+    "document_version": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "self"
+    },
+    "document_key": {
+      "type": "string",
+      "readOnly": true,
+      "x-audience": "self"
+    },
+    "number": {
+      "type": "integer",
+      "readOnly": true,
+      "x-audience": "self"
+    },
+    "context": {
+      "type": "string",
+      "description": "Where it happened, such as signup, a claim or an invitation",
+      "readOnly": true,
+      "x-audience": "self"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "accepted",
+        "shown"
+      ],
+      "description": "shown records a version that was displayed with no checkbox",
+      "readOnly": true,
+      "x-audience": "self"
+    },
+    "incorporated": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "description": "The versions of included documents in force at the time",
+      "readOnly": true,
+      "x-audience": "self"
+    },
+    "accepted_at": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true,
+      "x-audience": "self"
+    }
+  },
+  "required": [
+    "contact",
+    "account",
+    "org",
+    "document_version",
+    "document_key",
+    "number",
+    "context",
+    "kind",
+    "incorporated",
+    "accepted_at"
+  ]
+}

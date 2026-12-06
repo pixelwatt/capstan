@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Email template",
+  "description": "One for each message type, plus the global layout.",
+  "x-audience": "admin",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "description": "A message type's key, or layout",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "subject": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Null for the layout",
+      "x-audience": "admin"
+    },
+    "body_html": {
+      "type": "string",
+      "contentMediaType": "text/html",
+      "x-audience": "admin"
+    },
+    "customized": {
+      "type": "boolean",
+      "description": "False while the site uses the default",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "default_updated": {
+      "type": "boolean",
+      "description": "True when an update changed the default under a customized template",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "variables": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The placeholders it can use",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "required_variables": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Saving is refused when one is missing",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "version": {
+      "type": "integer",
+      "description": "For rule 7",
+      "x-audience": "admin"
+    }
+  },
+  "required": [
+    "key",
+    "subject",
+    "body_html",
+    "customized",
+    "default_updated",
+    "variables",
+    "required_variables",
+    "version"
+  ]
+}

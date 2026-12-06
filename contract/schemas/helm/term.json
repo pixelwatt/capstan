@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Term",
+  "description": "A term has a UUID and a slug (rule 2).",
+  "x-audience": "public",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "taxonomy": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "name": {
+      "type": "string",
+      "x-audience": "public"
+    },
+    "slug": {
+      "type": "string",
+      "x-audience": "public"
+    },
+    "parent": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "x-audience": "public"
+    }
+  },
+  "required": [
+    "taxonomy",
+    "name",
+    "slug",
+    "parent"
+  ]
+}

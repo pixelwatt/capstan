@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Invitation",
+  "description": "For a caller who may manage members.",
+  "x-audience": "manager",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "org": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "manager"
+    },
+    "email": {
+      "type": "string",
+      "format": "email",
+      "x-audience": "manager"
+    },
+    "role": {
+      "type": "string",
+      "description": "The key of the role the invitee will get",
+      "x-audience": "manager"
+    },
+    "invited_by": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "manager"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "accepted",
+        "withdrawn",
+        "expired"
+      ],
+      "readOnly": true,
+      "x-audience": "manager"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true,
+      "x-audience": "manager"
+    }
+  },
+  "required": [
+    "org",
+    "email",
+    "role",
+    "invited_by",
+    "status",
+    "expires_at"
+  ]
+}

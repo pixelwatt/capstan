@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "capstan.invitation",
+  "description": "A member invites another person.",
+  "type": "object",
+  "properties": {
+    "email": {
+      "type": "string",
+      "format": "email"
+    },
+    "role": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "email",
+    "role"
+  ]
+}

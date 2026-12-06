@@ -1,0 +1,835 @@
+openapi: 3.1.0
+info:
+  title: HELM directory
+  version: 0.1.0
+  license:
+    name: MIT
+    identifier: MIT
+  description: Directories, listings, taxonomies and imports. Every route follows the rules in RULES.md. Addresses
+    are relative to the base address that discovery returns.
+servers:
+- url: '{base}/helm/v1'
+  variables:
+    base:
+      default: https://example.org/wp-json
+      description: base_url from GET /discovery
+security:
+- session: []
+- token: []
+tags:
+- name: Directory
+- name: Listings
+- name: Taxonomies
+- name: Wizard
+- name: Imports
+- name: Settings
+paths:
+  /directories:
+    get:
+      operationId: get_directories
+      summary: The site's directories
+      tags:
+      - Directory
+      x-audience: public
+      x-who: Anyone
+      security: []
+      parameters:
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/helm/directory.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /listings:
+    get:
+      operationId: get_listings
+      summary: Published listings, with filters, a search term and a count for each filter option
+      tags:
+      - Listings
+      description: Alphabetical by org name. During a search, names that match come ahead of matches in the short
+        description.
+      x-audience: public
+      x-who: Anyone
+      security: []
+      parameters:
+      - name: directory
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this directory
+      - name: org
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this org's listing
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Matches the org's name and short description
+      - name: term
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            format: uuid
+        description: Only listings filed under these terms
+      - name: budget_band
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+        description: Only these budget bands
+      - name: year_founded_from
+        in: query
+        required: false
+        schema:
+          type: integer
+        description: Founded in or after
+      - name: year_founded_to
+        in: query
+        required: false
+        schema:
+          type: integer
+        description: Founded in or before
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/helm/listing.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                  facets:
+                    $ref: ../schemas/helm/facets.json#/properties/facets
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    post:
+      operationId: post_listings
+      summary: Create a listing for an org
+      tags:
+      - Listings
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - $ref: ./shared.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/helm/listing.json
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/helm/listing.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /listings/{id}:
+    get:
+      operationId: get_listings_id
+      summary: One listing. It names its org and its directory
+      tags:
+      - Listings
+      x-audience: public
+      x-who: Anyone
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/helm/listing.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    patch:
+      operationId: patch_listings_id
+      summary: Change their org's listing
+      tags:
+      - Listings
+      x-audience: capability
+      x-who: A member who may edit listings
+      x-capability: helm.listing.edit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/helm/listing.json
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/helm/listing.json
+        '409':
+          $ref: ./shared.yaml#/components/responses/Conflict
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /listings/{id}/history:
+    get:
+      operationId: get_listings_id_history
+      summary: The listing's edit history
+      tags:
+      - Listings
+      x-audience: capability
+      x-who: A member who may edit listings
+      x-capability: helm.listing.edit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/capstan/history-entry.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /listings/{id}/reports:
+    post:
+      operationId: post_listings_id_reports
+      summary: Report a problem with a listing
+      tags:
+      - Listings
+      description: Raises or joins a helm.listing_report request. The caller is told only that it was received.
+      x-audience: public
+      x-who: Anyone, with a form token and the captcha
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  enum:
+                  - wrong_information
+                  - closed_or_moved
+                  - duplicate
+                  - inappropriate
+                  - other
+                message:
+                  type: string
+                reply_email:
+                  type: string
+                  format: email
+                form_token:
+                  type: string
+              required:
+              - reason
+              - form_token
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  received:
+                    type: boolean
+                required:
+                - received
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /listings/{id}/suspend:
+    post:
+      operationId: post_listings_id_suspend
+      summary: Hide a listing
+      tags:
+      - Listings
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+                  description: Shown to the people affected
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/helm/listing.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /listings/{id}/restore:
+    post:
+      operationId: post_listings_id_restore
+      summary: Bring a suspended listing back
+      tags:
+      - Listings
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+                  description: Shown to the people affected
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/helm/listing.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /taxonomies:
+    get:
+      operationId: get_taxonomies
+      summary: The enabled taxonomies and their terms
+      tags:
+      - Taxonomies
+      x-audience: public
+      x-who: Anyone
+      security: []
+      parameters:
+      - name: directory
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this directory
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/helm/taxonomy.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    post:
+      operationId: post_taxonomies
+      summary: Define a custom taxonomy
+      tags:
+      - Taxonomies
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - $ref: ./shared.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/helm/taxonomy.json
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/helm/taxonomy.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /taxonomies/{taxonomy}/proposals:
+    post:
+      operationId: post_taxonomies_taxonomy_proposals
+      summary: Propose a term that is not listed
+      tags:
+      - Taxonomies
+      x-audience: capability
+      x-who: A member who may propose terms
+      x-capability: helm.terms.propose
+      parameters:
+      - name: taxonomy
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: ./shared.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                listing:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                parent:
+                  type: string
+                  format: uuid
+              required:
+              - listing
+              - name
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/helm/term-proposal.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /proposals/{id}:
+    delete:
+      operationId: delete_proposals_id
+      summary: Cancel a proposal
+      tags:
+      - Taxonomies
+      x-audience: author
+      x-who: Its author
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /taxonomies/{taxonomy}:
+    patch:
+      operationId: patch_taxonomies_taxonomy
+      summary: Change a taxonomy, or switch it on or off
+      tags:
+      - Taxonomies
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: taxonomy
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/helm/taxonomy.json
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/helm/taxonomy.json
+        '409':
+          $ref: ./shared.yaml#/components/responses/Conflict
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /taxonomies/{taxonomy}/terms:
+    post:
+      operationId: post_taxonomies_taxonomy_terms
+      summary: Add a term
+      tags:
+      - Taxonomies
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: taxonomy
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: ./shared.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/helm/term.json
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/helm/term.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /terms/{id}:
+    patch:
+      operationId: patch_terms_id
+      summary: Change a term
+      tags:
+      - Taxonomies
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/helm/term.json
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/helm/term.json
+        '409':
+          $ref: ./shared.yaml#/components/responses/Conflict
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    delete:
+      operationId: delete_terms_id
+      summary: Remove a term
+      tags:
+      - Taxonomies
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /duplicate-check:
+    post:
+      operationId: post_duplicate_check
+      summary: Compare a draft with published listings
+      tags:
+      - Wizard
+      description: A listing matches when it shares a website domain, a phone number or an EIN with the draft, or
+        when its name is at least as similar as the site's threshold and one of its locations is in the same city.
+        An EIN counts only when both have one. The answer never says which fields matched.
+      x-audience: signed_in
+      x-who: Signed in, from the wizard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                website:
+                  type: string
+                  format: uri
+                phone:
+                  type: string
+                ein:
+                  type: string
+                locations:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      city:
+                        type: string
+                      region:
+                        type: string
+                      country:
+                        type: string
+              required:
+              - name
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  matches:
+                    type: array
+                    items:
+                      $ref: ../schemas/helm/duplicate-match.json
+                required:
+                - matches
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /imports:
+    post:
+      operationId: post_imports
+      summary: Start a bulk import from a CSV file. It returns the preview
+      tags:
+      - Imports
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - $ref: ./shared.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                directory:
+                  type: string
+                  format: uuid
+              required:
+              - file
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/helm/import.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /imports/{id}:
+    get:
+      operationId: get_imports_id
+      summary: An import's progress and result
+      tags:
+      - Imports
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/helm/import.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /imports/{id}/run:
+    post:
+      operationId: post_imports_id_run
+      summary: Run a previewed import
+      tags:
+      - Imports
+      description: Send publish, each match's choice, and what to do with each unknown term.
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/helm/import.json
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/helm/import.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /settings:
+    get:
+      operationId: get_settings
+      summary: The duplicate check threshold and the photo limit
+      tags:
+      - Settings
+      x-audience: admin
+      x-who: A site admin
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/helm/settings.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    patch:
+      operationId: patch_settings
+      summary: Change HELM's settings
+      tags:
+      - Settings
+      x-audience: admin
+      x-who: A site admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/helm/settings.json
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/helm/settings.json
+        '409':
+          $ref: ./shared.yaml#/components/responses/Conflict
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+components:
+  securitySchemes:
+    session:
+      $ref: ./shared.yaml#/components/securitySchemes/session
+    token:
+      $ref: ./shared.yaml#/components/securitySchemes/token

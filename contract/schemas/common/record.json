@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fields on every record",
+  "description": "Rules 2, 5, 6 and 9. A record that is never changed after it is written keeps version at 1.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Rises on each change. An update sends the version it started from (rule 7)."
+    },
+    "can": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      },
+      "readOnly": true,
+      "x-audience": "signed_in",
+      "description": "Each action on this record and whether it is open to the caller. For choosing what to show only (rule 5)."
+    }
+  },
+  "required": [
+    "id",
+    "created_at",
+    "updated_at",
+    "version"
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mail log entry",
+  "description": "Metadata only. Never a message body.",
+  "x-audience": "admin",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "notification": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "type": {
+      "type": "string",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "org": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "status": {
+      "type": "string",
+      "description": "queued, sent or failed. An open list: the hosted system adds bounced and complained",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "queued_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "sent_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "readOnly": true,
+      "x-audience": "admin"
+    }
+  },
+  "required": [
+    "notification",
+    "type",
+    "org",
+    "status",
+    "queued_at",
+    "sent_at"
+  ]
+}

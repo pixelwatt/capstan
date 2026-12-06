@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Organization",
+  "description": "An anonymous caller can read only active orgs, and gets public fields only (rule 14).",
+  "x-audience": "public",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "x-audience": "public"
+    },
+    "slug": {
+      "type": "string",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "active",
+        "suspended",
+        "archived",
+        "deleted"
+      ],
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "claimed": {
+      "type": "boolean",
+      "description": "False when the org has no active members",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "primary": {
+      "type": "boolean",
+      "description": "True for the site's primary org",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "logo": {
+      "anyOf": [
+        {
+          "$ref": "./upload.json"
+        },
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Read: the upload record. Write: the upload's id (rule 13). Its text alternative is the org's name",
+      "x-audience": "public"
+    },
+    "logo_background": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "A hex colour",
+      "x-audience": "public"
+    },
+    "website": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uri",
+      "x-audience": "public"
+    },
+    "phone": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-audience": "public"
+    },
+    "social_accounts": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "$ref": "#/$defs/social_account"
+      },
+      "description": "In display order",
+      "x-audience": "public"
+    },
+    "contact_email": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "email",
+      "description": "Left out of public answers unless contact_email_public is true",
+      "x-audience": "public_when_shown"
+    },
+    "contact_email_public": {
+      "type": "boolean",
+      "x-audience": "member"
+    },
+    "ein": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Optional. No route requires it, nothing depends on it being present, and it is never in a public answer",
+      "x-audience": "member"
+    },
+    "parent": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "Stored and unused in v1",
+      "readOnly": true,
+      "x-audience": "member"
+    }
+  },
+  "required": [
+    "name",
+    "slug",
+    "status",
+    "claimed",
+    "primary",
+    "logo",
+    "logo_background",
+    "website",
+    "phone",
+    "social_accounts"
+  ],
+  "$defs": {
+    "social_account": {
+      "type": "object",
+      "properties": {
+        "platform": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "platform",
+        "url",
+        "label"
+      ]
+    }
+  }
+}

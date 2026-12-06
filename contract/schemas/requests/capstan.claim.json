@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "capstan.claim",
+  "description": "A claim on an org that has no active members.",
+  "type": "object",
+  "properties": {
+    "role_at_org": {
+      "type": "string"
+    },
+    "work_email": {
+      "type": "string",
+      "format": "email"
+    },
+    "work_email_verified": {
+      "type": "boolean",
+      "readOnly": true
+    },
+    "domain_matches": {
+      "type": "boolean",
+      "readOnly": true,
+      "description": "Whether the work email's domain matches the org's website"
+    },
+    "disputed": {
+      "type": "boolean",
+      "readOnly": true,
+      "description": "True when the org's contact said the claim is not theirs"
+    }
+  },
+  "required": [
+    "role_at_org",
+    "work_email"
+  ]
+}

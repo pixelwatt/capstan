@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Edit history entry",
+  "description": "One change to an org, a location or an addon's record.",
+  "x-audience": "editor",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "subject": {
+      "$ref": "../common/reference.json",
+      "description": "The record that changed",
+      "readOnly": true,
+      "x-audience": "editor"
+    },
+    "org": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "editor"
+    },
+    "actor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "editor"
+    },
+    "actor_name": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "readOnly": true,
+      "x-audience": "editor"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "edit",
+        "revert"
+      ],
+      "readOnly": true,
+      "x-audience": "editor"
+    },
+    "reverts": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "On a revert, the entry it undid",
+      "readOnly": true,
+      "x-audience": "editor"
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/change"
+      },
+      "readOnly": true,
+      "x-audience": "editor"
+    },
+    "changed_at": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true,
+      "x-audience": "editor"
+    }
+  },
+  "required": [
+    "subject",
+    "org",
+    "actor",
+    "actor_name",
+    "kind",
+    "reverts",
+    "changes",
+    "changed_at"
+  ],
+  "$defs": {
+    "change": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "before": {
+          "description": "The value before. Any type"
+        },
+        "after": {
+          "description": "The value after. Any type"
+        }
+      },
+      "required": [
+        "field",
+        "before",
+        "after"
+      ]
+    }
+  }
+}

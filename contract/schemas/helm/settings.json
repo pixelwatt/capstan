@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HELM settings",
+  "description": "Site admins only.",
+  "x-audience": "admin",
+  "type": "object",
+  "properties": {
+    "duplicate_threshold": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 85,
+      "description": "How similar two names must be to count as a match",
+      "x-audience": "admin"
+    },
+    "photo_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 10,
+      "x-audience": "admin"
+    },
+    "version": {
+      "type": "integer",
+      "description": "For rule 7",
+      "x-audience": "admin"
+    }
+  },
+  "required": [
+    "duplicate_threshold",
+    "photo_limit",
+    "version"
+  ]
+}

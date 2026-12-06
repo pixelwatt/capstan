@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Activity entry",
+  "description": "What a person has done. Site admins only in v1.",
+  "x-audience": "admin",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "contact": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The person it is about",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "org": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "type": {
+      "type": "string",
+      "description": "The key of a registered activity type",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "subject": {
+      "anyOf": [
+        {
+          "$ref": "../common/reference.json"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "source": {
+      "type": "string",
+      "description": "How it happened: a form, an import, an invitation or an admin's action",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "actor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "Set when someone else did it",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "summary": {
+      "type": "string",
+      "description": "The type's wording, filled in by the server",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true,
+      "x-audience": "admin"
+    }
+  },
+  "required": [
+    "contact",
+    "org",
+    "type",
+    "subject",
+    "source",
+    "actor",
+    "summary",
+    "occurred_at"
+  ]
+}

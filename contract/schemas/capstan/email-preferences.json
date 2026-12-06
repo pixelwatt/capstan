@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Email preferences",
+  "description": "One for each contact. A contact with no account reads and changes it through a signed link.",
+  "x-audience": "self",
+  "type": "object",
+  "properties": {
+    "do_not_email": {
+      "anyOf": [
+        {
+          "$ref": "./do-not-email.json"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A person can lift one they set themselves",
+      "x-audience": "self"
+    },
+    "types": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/type_setting"
+      },
+      "description": "The same setting as the email channel in the notification preferences",
+      "x-audience": "self"
+    },
+    "orgs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/org_consent"
+      },
+      "x-audience": "self"
+    }
+  },
+  "required": [
+    "do_not_email",
+    "types",
+    "orgs"
+  ],
+  "$defs": {
+    "type_setting": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "enabled"
+      ]
+    },
+    "org_consent": {
+      "type": "object",
+      "properties": {
+        "org": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "org_name": {
+          "type": "string",
+          "readOnly": true
+        },
+        "consent": {
+          "type": "string",
+          "enum": [
+            "never_asked",
+            "subscribed",
+            "unsubscribed"
+          ]
+        }
+      },
+      "required": [
+        "org",
+        "org_name",
+        "consent"
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Session",
+  "description": "Who the caller is, or that nobody is signed in.",
+  "type": "object",
+  "properties": {
+    "account": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "Null when nobody is signed in"
+    },
+    "site_admin": {
+      "type": "boolean",
+      "description": "True when the server treats the caller as a site admin"
+    }
+  },
+  "required": [
+    "account",
+    "site_admin"
+  ]
+}

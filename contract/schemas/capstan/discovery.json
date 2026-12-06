@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Discovery",
+  "description": "Where every client starts (rule 1).",
+  "type": "object",
+  "properties": {
+    "mode": {
+      "type": "string",
+      "enum": [
+        "local",
+        "remote"
+      ],
+      "description": "Where the data lives"
+    },
+    "base_url": {
+      "type": "string",
+      "format": "uri",
+      "description": "Clients build every address from this"
+    },
+    "contract_version": {
+      "type": "string",
+      "description": "The version of this contract the server answers"
+    },
+    "auth": {
+      "type": "object",
+      "description": "Addresses of the sign-in pages or endpoints: sign_in, sign_up, sign_out, password_reset and account, each a URL (rule 17)"
+    },
+    "addons": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/addon"
+      },
+      "description": "The active addons"
+    }
+  },
+  "required": [
+    "mode",
+    "base_url",
+    "contract_version",
+    "auth",
+    "addons"
+  ],
+  "$defs": {
+    "addon": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "namespace": {
+          "type": "string",
+          "description": "Such as helm/v1"
+        },
+        "version": {
+          "type": "string"
+        },
+        "api_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "namespace",
+        "version",
+        "api_version"
+      ]
+    }
+  }
+}

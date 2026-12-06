@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Contact",
+  "description": "The base record for a person. Site admins only in v1.",
+  "x-audience": "admin",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "email": {
+      "type": "string",
+      "format": "email",
+      "description": "One contact for each address on a site",
+      "x-audience": "admin"
+    },
+    "first_name": {
+      "type": "string",
+      "x-audience": "admin"
+    },
+    "last_name": {
+      "type": "string",
+      "x-audience": "admin"
+    },
+    "account": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "Set when the contact can sign in",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "origin": {
+      "type": "string",
+      "description": "How the contact was created: a registered source such as a form, an import, an invitation or an admin",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "do_not_email": {
+      "anyOf": [
+        {
+          "$ref": "./do-not-email.json"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Changed through PUT /contacts/{id}/do-not-email",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "$ref": "./contact-org-link.json"
+      },
+      "description": "The contact's links to orgs",
+      "readOnly": true,
+      "x-audience": "admin"
+    }
+  },
+  "required": [
+    "email",
+    "first_name",
+    "last_name",
+    "account",
+    "origin",
+    "do_not_email",
+    "links"
+  ]
+}

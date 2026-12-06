@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reference",
+  "description": "Names a record of any kind, including an addon's.",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "description": "The kind of record, such as org, location, helm.listing or events.event"
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "required": [
+    "type",
+    "id"
+  ]
+}

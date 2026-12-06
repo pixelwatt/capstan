@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Source",
+  "description": "A kind of outside calendar a feed can pull from.",
+  "x-audience": "signed_in",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "description": "eventbrite, meetup, google_calendar, ical or tec in v1",
+      "readOnly": true,
+      "x-audience": "signed_in"
+    },
+    "name": {
+      "type": "string",
+      "readOnly": true,
+      "x-audience": "signed_in"
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "Only site admins are shown a source that is switched off",
+      "x-audience": "signed_in"
+    },
+    "fields": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/field"
+      },
+      "description": "What a feed from this source needs",
+      "readOnly": true,
+      "x-audience": "signed_in"
+    },
+    "key_mode": {
+      "type": "string",
+      "enum": [
+        "none",
+        "global",
+        "org_required",
+        "org_optional"
+      ],
+      "x-audience": "signed_in"
+    },
+    "needs_consent": {
+      "type": "boolean",
+      "description": "True for Eventbrite",
+      "readOnly": true,
+      "x-audience": "signed_in"
+    },
+    "redirects": {
+      "type": "string",
+      "enum": [
+        "always",
+        "never",
+        "per_feed"
+      ],
+      "description": "Whether an event's page redirects to the source",
+      "readOnly": true,
+      "x-audience": "signed_in"
+    }
+  },
+  "required": [
+    "key",
+    "name",
+    "enabled",
+    "fields",
+    "key_mode",
+    "needs_consent",
+    "redirects"
+  ],
+  "$defs": {
+    "field": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "description": "url or text"
+        },
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "type",
+        "required"
+      ]
+    }
+  }
+}

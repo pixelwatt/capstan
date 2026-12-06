@@ -1,0 +1,801 @@
+openapi: 3.1.0
+info:
+  title: Capstan Events
+  version: 0.1.0
+  license:
+    name: MIT
+    identifier: MIT
+  description: Events, feeds, sources and duplicate pairs. Every route follows the rules in RULES.md. Addresses
+    are relative to the base address that discovery returns.
+servers:
+- url: '{base}/capstan-events/v1'
+  variables:
+    base:
+      default: https://example.org/wp-json
+      description: base_url from GET /discovery
+security:
+- session: []
+- token: []
+tags:
+- name: Events
+- name: Feeds
+- name: Duplicates
+- name: Admin
+paths:
+  /events:
+    get:
+      operationId: get_events
+      summary: Published events, by org, series and date range
+      tags:
+      - Events
+      x-audience: public
+      x-who: Anyone
+      security: []
+      parameters:
+      - name: org
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this org
+      - name: series
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this repeating series
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+        description: Starting at or after
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+        description: Starting before
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+        description: 'For members: also unpublished or hidden events of their org'
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/events/event.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    post:
+      operationId: post_events
+      summary: Create an event for their org
+      tags:
+      - Events
+      x-audience: capability
+      x-who: A member who may manage events
+      x-capability: events.event.edit
+      parameters:
+      - $ref: ./shared.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: ../schemas/events/event.json
+              - type: object
+                properties:
+                  org:
+                    type: string
+                    format: uuid
+                required:
+                - org
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/events/event.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /events/{id}:
+    get:
+      operationId: get_events_id
+      summary: One event
+      tags:
+      - Events
+      x-audience: public
+      x-who: Anyone
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/events/event.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    patch:
+      operationId: patch_events_id
+      summary: Edit an event
+      tags:
+      - Events
+      description: On a pulled event, each edited field is marked as overridden.
+      x-audience: capability
+      x-who: A member who may manage events
+      x-capability: events.event.edit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/events/event.json
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/events/event.json
+        '409':
+          $ref: ./shared.yaml#/components/responses/Conflict
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    delete:
+      operationId: delete_events_id
+      summary: Remove an event their org created
+      tags:
+      - Events
+      x-audience: capability
+      x-who: A member who may manage events
+      x-capability: events.event.edit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /events/{id}/cancel:
+    post:
+      operationId: post_events_id_cancel
+      summary: Mark an event as cancelled
+      tags:
+      - Events
+      x-audience: capability
+      x-who: A member who may manage events
+      x-capability: events.event.edit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/events/event.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /sources:
+    get:
+      operationId: get_sources
+      summary: The sources a feed can use
+      tags:
+      - Feeds
+      x-audience: signed_in
+      x-who: Signed in
+      parameters:
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/events/source.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /feeds:
+    get:
+      operationId: get_feeds
+      summary: Their org's feeds and each one's state
+      tags:
+      - Feeds
+      x-audience: capability
+      x-who: A member who may manage feeds
+      x-capability: events.feed.manage
+      parameters:
+      - name: org
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this org
+      - name: scope
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - mine
+          - all
+        description: all is every feed on the site, for site admins
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/events/feed.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    post:
+      operationId: post_feeds
+      summary: Add a feed
+      tags:
+      - Feeds
+      description: Refused unless its connection test passes. It stays pending until an admin approves it, which
+        raises an events.new_feed request.
+      x-audience: capability
+      x-who: A member who may manage feeds
+      x-capability: events.feed.manage
+      parameters:
+      - $ref: ./shared.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - type: object
+                properties:
+                  source:
+                    type: string
+                  settings:
+                    type: object
+                  redirects_to_source:
+                    type: boolean
+                  consent:
+                    type: boolean
+                    description: 'For a source that needs it: the org agrees that this site may pull, display and
+                      store its events'
+              - type: object
+                properties:
+                  org:
+                    type: string
+                    format: uuid
+                required:
+                - org
+                - source
+                - settings
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/events/feed.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /feeds/{id}:
+    patch:
+      operationId: patch_feeds_id
+      summary: Edit a feed's settings
+      tags:
+      - Feeds
+      x-audience: capability
+      x-who: A member who may manage feeds
+      x-capability: events.feed.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - type: object
+                properties:
+                  source:
+                    type: string
+                  settings:
+                    type: object
+                  redirects_to_source:
+                    type: boolean
+                  consent:
+                    type: boolean
+                    description: 'For a source that needs it: the org agrees that this site may pull, display and
+                      store its events'
+              - type: object
+                properties:
+                  version:
+                    type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/events/feed.json
+        '409':
+          $ref: ./shared.yaml#/components/responses/Conflict
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    delete:
+      operationId: delete_feeds_id
+      summary: Remove a feed
+      tags:
+      - Feeds
+      description: For Eventbrite this deletes its events.
+      x-audience: capability
+      x-who: A member who may manage feeds
+      x-capability: events.feed.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /feed-tests:
+    post:
+      operationId: post_feed_tests
+      summary: Test a feed's settings before it is saved
+      tags:
+      - Feeds
+      description: Rate limited. In the wizard, name the draft request so that a key held against it can be used.
+      x-audience: signed_in
+      x-who: Signed in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                source:
+                  type: string
+                settings:
+                  type: object
+                org:
+                  type: string
+                  format: uuid
+                request:
+                  type: string
+                  format: uuid
+              required:
+              - source
+              - settings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/events/feed-test-result.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /feeds/{id}/test:
+    post:
+      operationId: post_feeds_id_test
+      summary: Run the connection test
+      tags:
+      - Feeds
+      x-audience: capability
+      x-who: A member who may manage feeds
+      x-capability: events.feed.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/events/feed-test-result.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /feeds/{id}/pause:
+    post:
+      operationId: post_feeds_id_pause
+      summary: Pause a feed
+      tags:
+      - Feeds
+      x-audience: capability
+      x-who: A member who may manage feeds
+      x-capability: events.feed.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+                  description: Shown to the people affected
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/events/feed.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /feeds/{id}/resume:
+    post:
+      operationId: post_feeds_id_resume
+      summary: Resume a feed the member paused
+      tags:
+      - Feeds
+      description: A site admin can resume any pause.
+      x-audience: capability
+      x-who: A member who may manage feeds
+      x-capability: events.feed.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/events/feed.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /feeds/{id}/resume-requests:
+    post:
+      operationId: post_feeds_id_resume_requests
+      summary: Ask an admin to resume a feed the admin paused
+      tags:
+      - Feeds
+      description: Raises an events.feed_resume request.
+      x-audience: capability
+      x-who: A member who may manage feeds
+      x-capability: events.feed.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: ./shared.yaml#/components/parameters/IdempotencyKey
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/request.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /feeds/{id}/sync:
+    post:
+      operationId: post_feeds_id_sync
+      summary: Run a manual sync, within the daily limit
+      tags:
+      - Feeds
+      x-audience: capability
+      x-who: A member who may manage feeds
+      x-capability: events.feed.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/events/feed.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /feeds/{id}/approve:
+    post:
+      operationId: post_feeds_id_approve
+      summary: Activate a feed a member added
+      tags:
+      - Feeds
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/events/feed.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /duplicates:
+    get:
+      operationId: get_duplicates
+      summary: Likely duplicates within their org
+      tags:
+      - Duplicates
+      x-audience: capability
+      x-who: A member who may manage events
+      x-capability: events.event.edit
+      parameters:
+      - name: org
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this org
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only pairs in this state
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/events/duplicate-pair.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /duplicates/{id}/resolve:
+    post:
+      operationId: post_duplicates_id_resolve
+      summary: Keep one record, mark the two as different, or reopen the pair
+      tags:
+      - Duplicates
+      x-audience: capability
+      x-who: A member who may manage events
+      x-capability: events.event.edit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                action:
+                  type: string
+                  enum:
+                  - keep
+                  - different
+                  - reopen
+                keep:
+                  type: string
+                  format: uuid
+                  description: 'With keep: the record to keep'
+              required:
+              - action
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/events/duplicate-pair.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /sync:
+    post:
+      operationId: post_sync
+      summary: Sync every feed
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      responses:
+        '202':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /check:
+    post:
+      operationId: post_check
+      summary: Run the daily check of calendar events against event records
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      responses:
+        '202':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /settings:
+    get:
+      operationId: get_settings
+      summary: Pull frequency, sources, key modes and the recurring window
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/events/settings.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    patch:
+      operationId: patch_settings
+      summary: Change the Events settings
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/events/settings.json
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/events/settings.json
+        '409':
+          $ref: ./shared.yaml#/components/responses/Conflict
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+components:
+  securitySchemes:
+    session:
+      $ref: ./shared.yaml#/components/securitySchemes/session
+    token:
+      $ref: ./shared.yaml#/components/securitySchemes/token

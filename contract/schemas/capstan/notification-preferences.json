@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Notification preferences",
+  "description": "One entry for each type and channel.",
+  "x-audience": "self",
+  "type": "object",
+  "properties": {
+    "preferences": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      },
+      "x-audience": "self"
+    }
+  },
+  "required": [
+    "preferences"
+  ],
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "inbox",
+            "email"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "class": {
+          "type": "string",
+          "enum": [
+            "required",
+            "service"
+          ],
+          "description": "A required type cannot be turned off",
+          "readOnly": true
+        }
+      },
+      "required": [
+        "type",
+        "channel",
+        "enabled",
+        "class"
+      ]
+    }
+  }
+}

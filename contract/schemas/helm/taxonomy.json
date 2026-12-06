@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Taxonomy",
+  "description": "Anonymous callers get only enabled taxonomies.",
+  "x-audience": "public",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "description": "Such as helm_cause",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "directory": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "name": {
+      "type": "string",
+      "x-audience": "public"
+    },
+    "hierarchical": {
+      "type": "boolean",
+      "x-audience": "public"
+    },
+    "max_depth": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "Cause area allows two levels",
+      "x-audience": "public"
+    },
+    "multiple": {
+      "type": "boolean",
+      "description": "False where a listing takes one term, as with org type",
+      "x-audience": "public"
+    },
+    "built_in": {
+      "type": "boolean",
+      "description": "False for one that a site defined",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "enabled": {
+      "type": "boolean",
+      "x-audience": "public"
+    },
+    "terms": {
+      "type": "array",
+      "items": {
+        "$ref": "./term.json"
+      },
+      "readOnly": true,
+      "x-audience": "public"
+    }
+  },
+  "required": [
+    "key",
+    "directory",
+    "name",
+    "hierarchical",
+    "max_depth",
+    "multiple",
+    "built_in",
+    "enabled",
+    "terms"
+  ]
+}

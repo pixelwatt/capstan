@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Account",
+  "description": "Returned by GET /me, to the person only.",
+  "x-audience": "self",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "contact": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The contact that holds this person's name and email",
+      "readOnly": true,
+      "x-audience": "self"
+    },
+    "first_name": {
+      "type": "string",
+      "x-audience": "self"
+    },
+    "last_name": {
+      "type": "string",
+      "x-audience": "self"
+    },
+    "email": {
+      "type": "string",
+      "format": "email",
+      "description": "Held on the contact. Changed through the sign-in routes",
+      "readOnly": true,
+      "x-audience": "self"
+    },
+    "attribution": {
+      "type": "string",
+      "enum": [
+        "named",
+        "generic"
+      ],
+      "description": "Whether edits show the person's name",
+      "x-audience": "self"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "unverified",
+        "active",
+        "locked"
+      ],
+      "readOnly": true,
+      "x-audience": "self"
+    },
+    "memberships": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/membership_summary"
+      },
+      "readOnly": true,
+      "x-audience": "self"
+    }
+  },
+  "required": [
+    "contact",
+    "first_name",
+    "last_name",
+    "email",
+    "attribution",
+    "status",
+    "memberships"
+  ],
+  "$defs": {
+    "membership_summary": {
+      "type": "object",
+      "properties": {
+        "org": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "org_name": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "active",
+            "suspended",
+            "removed"
+          ]
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Role keys"
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What the roles add up to in this org"
+        }
+      },
+      "required": [
+        "org",
+        "org_name",
+        "status",
+        "roles",
+        "capabilities"
+      ]
+    }
+  }
+}

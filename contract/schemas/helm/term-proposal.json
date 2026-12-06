@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Term proposal",
+  "description": "Decided as a Capstan request. This is what the dashboard lists while it waits.",
+  "x-audience": "member",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "taxonomy": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "member"
+    },
+    "listing": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "member"
+    },
+    "name": {
+      "type": "string",
+      "description": "The term asked for",
+      "x-audience": "member"
+    },
+    "parent": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "For a taxonomy with levels",
+      "x-audience": "member"
+    },
+    "proposed_by": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "member"
+    },
+    "request": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The Capstan request that decides it",
+      "readOnly": true,
+      "x-audience": "member"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected",
+        "cancelled"
+      ],
+      "readOnly": true,
+      "x-audience": "member"
+    },
+    "term": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "The term it became, once approved",
+      "readOnly": true,
+      "x-audience": "member"
+    }
+  },
+  "required": [
+    "taxonomy",
+    "listing",
+    "name",
+    "parent",
+    "proposed_by",
+    "request",
+    "status",
+    "term"
+  ]
+}

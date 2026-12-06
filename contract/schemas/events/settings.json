@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Events settings",
+  "description": "Site admins only. The calendar plugin and the event wrapper describe the WordPress site and are not here.",
+  "x-audience": "admin",
+  "type": "object",
+  "properties": {
+    "pulls_per_day": {
+      "type": "integer",
+      "description": "The default for every source",
+      "x-audience": "admin"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source_setting"
+      },
+      "x-audience": "admin"
+    },
+    "recurring_window_months": {
+      "enum": [
+        3,
+        6,
+        12
+      ],
+      "default": 6,
+      "x-audience": "admin"
+    },
+    "version": {
+      "type": "integer",
+      "description": "For rule 7",
+      "x-audience": "admin"
+    }
+  },
+  "required": [
+    "pulls_per_day",
+    "sources",
+    "recurring_window_months",
+    "version"
+  ],
+  "$defs": {
+    "source_setting": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "key_mode": {
+          "type": "string",
+          "enum": [
+            "none",
+            "global",
+            "org_required",
+            "org_optional"
+          ]
+        },
+        "pulls_per_day": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Null uses the default"
+        }
+      },
+      "required": [
+        "key",
+        "enabled",
+        "key_mode",
+        "pulls_per_day"
+      ]
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "capstan.held_edit",
+  "description": "An edit held for review, on a site with that setting on.",
+  "type": "object",
+  "properties": {
+    "subject": {
+      "$ref": "../common/reference.json"
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "before": {},
+          "after": {}
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ]
+      }
+    }
+  },
+  "required": [
+    "subject",
+    "changes"
+  ]
+}

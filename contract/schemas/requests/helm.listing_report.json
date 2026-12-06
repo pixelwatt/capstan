@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "helm.listing_report",
+  "description": "Reports on one listing, grouped.",
+  "type": "object",
+  "properties": {
+    "listing": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reports": {
+      "type": "array",
+      "items": {
+        "$ref": "../helm/listing-report.json"
+      }
+    }
+  },
+  "required": [
+    "listing",
+    "reports"
+  ]
+}

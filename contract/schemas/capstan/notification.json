@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Notification",
+  "description": "GET /notifications returns only the caller's own, so the record names no recipient.",
+  "x-audience": "self",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "description": "The key of a registered notification type",
+      "readOnly": true,
+      "x-audience": "self"
+    },
+    "org": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "self"
+    },
+    "subject": {
+      "anyOf": [
+        {
+          "$ref": "../common/reference.json"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The record it is about",
+      "readOnly": true,
+      "x-audience": "self"
+    },
+    "summary": {
+      "type": "string",
+      "description": "The wording, filled in by the server in the caller's language",
+      "readOnly": true,
+      "x-audience": "self"
+    },
+    "data": {
+      "type": "object",
+      "description": "The values behind the wording, for a client that writes its own",
+      "readOnly": true,
+      "x-audience": "self"
+    },
+    "read_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "readOnly": true,
+      "x-audience": "self"
+    }
+  },
+  "required": [
+    "type",
+    "org",
+    "subject",
+    "summary",
+    "data",
+    "read_at"
+  ]
+}

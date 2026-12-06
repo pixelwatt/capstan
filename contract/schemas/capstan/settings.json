@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Settings",
+  "description": "The settings that govern rules. Settings that describe one WordPress site are not in the contract.",
+  "x-audience": "admin",
+  "type": "object",
+  "properties": {
+    "org_mode": {
+      "type": "string",
+      "enum": [
+        "single",
+        "multi"
+      ],
+      "x-audience": "admin"
+    },
+    "primary_org": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "x-audience": "admin"
+    },
+    "activity_retention_months": {
+      "enum": [
+        6,
+        12,
+        24,
+        null
+      ],
+      "description": "Null keeps activity with no limit",
+      "x-audience": "admin"
+    },
+    "hold_edits_for_review": {
+      "type": "boolean",
+      "x-audience": "admin"
+    },
+    "two_step": {
+      "type": "string",
+      "enum": [
+        "off",
+        "optional",
+        "required"
+      ],
+      "x-audience": "admin"
+    },
+    "two_step_roles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Who it is required for: role keys, and site_admin",
+      "x-audience": "admin"
+    },
+    "request_admins": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "description": "The admins told of new requests",
+      "x-audience": "admin"
+    },
+    "generic_attribution": {
+      "type": "string",
+      "description": "The line shown in place of a name",
+      "x-audience": "admin"
+    },
+    "default_country": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$",
+      "description": "Used for a location that names no country",
+      "x-audience": "admin"
+    },
+    "version": {
+      "type": "integer",
+      "description": "For rule 7",
+      "x-audience": "admin"
+    }
+  },
+  "required": [
+    "org_mode",
+    "primary_org",
+    "activity_retention_months",
+    "hold_edits_for_review",
+    "two_step",
+    "two_step_roles",
+    "request_admins",
+    "generic_attribution",
+    "default_country",
+    "version"
+  ]
+}

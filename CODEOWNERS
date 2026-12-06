@@ -1,0 +1,18 @@
+# Every change is reviewed by a person.
+*                                @pixelwatt
+
+# These paths decide what everything else is held to. They stay listed one by one,
+# so that they keep a required review if the line above is ever relaxed.
+/contract/                       @pixelwatt
+/plugins/*/src/Contracts/        @pixelwatt
+/bin/                            @pixelwatt
+/docs/specs/                     @pixelwatt
+/AGENTS.md                       @pixelwatt
+/CLAUDE.md                       @pixelwatt
+/.claude/                        @pixelwatt
+/.github/                        @pixelwatt
+/CODEOWNERS                      @pixelwatt
+/composer.json                   @pixelwatt
+/package.json                    @pixelwatt
+/phpcs.xml.dist                  @pixelwatt
+/phpstan.neon.dist               @pixelwatt

@@ -1,0 +1,2275 @@
+openapi: 3.1.0
+info:
+  title: Capstan core
+  version: 0.1.0
+  license:
+    name: MIT
+    identifier: MIT
+  description: Accounts, organizations, members, requests, notifications, documents, uploads and the admin routes.
+    Every route follows the rules in RULES.md. Addresses are relative to the base address that discovery returns.
+servers:
+- url: '{base}/capstan/v1'
+  variables:
+    base:
+      default: https://example.org/wp-json
+      description: base_url from GET /discovery
+security:
+- session: []
+- token: []
+tags:
+- name: Start
+- name: Me
+- name: Organizations
+- name: Admin
+- name: Members
+- name: Requests
+- name: Notifications
+- name: Documents
+- name: Uploads
+paths:
+  /discovery:
+    get:
+      operationId: get_discovery
+      summary: The mode, the base address, the sign-in endpoints and the addons
+      tags:
+      - Start
+      x-audience: public
+      x-who: Anyone
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/discovery.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /session:
+    get:
+      operationId: get_session
+      summary: Who the caller is, or that nobody is signed in
+      tags:
+      - Start
+      x-audience: public
+      x-who: Anyone
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/session.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /form-tokens:
+    post:
+      operationId: post_form_tokens
+      summary: A short-lived token for a public form
+      tags:
+      - Start
+      x-audience: public
+      x-who: Anyone
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                form:
+                  type: string
+                  description: Which form the token is for
+                captcha:
+                  type: string
+                  description: The captcha response
+              required:
+              - form
+              - captcha
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/form-token.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /roles:
+    get:
+      operationId: get_roles
+      summary: The roles a member can hold, with their capabilities
+      tags:
+      - Start
+      x-audience: signed_in
+      x-who: Signed in
+      parameters:
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/capstan/role.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /me:
+    get:
+      operationId: get_me
+      summary: Profile, preferences and the caller's orgs with roles and capabilities
+      tags:
+      - Me
+      x-audience: signed_in
+      x-who: Signed in
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/account.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    patch:
+      operationId: patch_me
+      summary: Change the name and the attribution preference
+      tags:
+      - Me
+      x-audience: signed_in
+      x-who: Signed in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/capstan/account.json
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/account.json
+        '409':
+          $ref: ./shared.yaml#/components/responses/Conflict
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    delete:
+      operationId: delete_me
+      summary: Close the account
+      tags:
+      - Me
+      x-audience: signed_in
+      x-who: Signed in
+      responses:
+        '204':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /me/acceptances:
+    get:
+      operationId: get_me_acceptances
+      summary: The documents this person has accepted
+      tags:
+      - Me
+      x-audience: signed_in
+      x-who: Signed in
+      parameters:
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/capstan/acceptance.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /me/notification-preferences:
+    get:
+      operationId: get_me_notification_preferences
+      summary: Which notification types arrive on which channel
+      tags:
+      - Me
+      x-audience: signed_in
+      x-who: Signed in
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/notification-preferences.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    put:
+      operationId: put_me_notification_preferences
+      summary: Save the notification preferences
+      tags:
+      - Me
+      x-audience: signed_in
+      x-who: Signed in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/capstan/notification-preferences.json
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/notification-preferences.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /me/email-preferences:
+    get:
+      operationId: get_me_email_preferences
+      summary: Email opt-outs by type and by org
+      tags:
+      - Me
+      x-audience: signed_link
+      x-who: Signed in, or a signed link
+      security: []
+      parameters:
+      - name: token
+        in: query
+        required: false
+        schema:
+          type: string
+        description: The signed link's token, for a contact with no account
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/email-preferences.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    put:
+      operationId: put_me_email_preferences
+      summary: Save the email opt-outs
+      tags:
+      - Me
+      x-audience: signed_link
+      x-who: Signed in, or a signed link
+      security: []
+      parameters:
+      - name: token
+        in: query
+        required: false
+        schema:
+          type: string
+        description: The signed link's token, for a contact with no account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/capstan/email-preferences.json
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/email-preferences.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /unsubscribe:
+    post:
+      operationId: post_unsubscribe
+      summary: One-click unsubscribe with no sign-in
+      tags:
+      - Me
+      x-audience: signed_link
+      x-who: A signed link
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                all:
+                  type: boolean
+                  description: Also stop all optional email from the site
+              required:
+              - token
+      responses:
+        '204':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /orgs/{id}:
+    get:
+      operationId: get_orgs_id
+      summary: The org's public fields. A member also gets the private ones
+      tags:
+      - Organizations
+      x-audience: public
+      x-who: Anyone
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/organization.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    patch:
+      operationId: patch_orgs_id
+      summary: Change the org's fields, social accounts and contact email
+      tags:
+      - Organizations
+      x-audience: capability
+      x-who: A member who may edit the org
+      x-capability: capstan.org.edit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/capstan/organization.json
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/organization.json
+        '409':
+          $ref: ./shared.yaml#/components/responses/Conflict
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    delete:
+      operationId: delete_orgs_id
+      summary: Delete an org, softly for 30 days
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /orgs:
+    get:
+      operationId: get_orgs
+      summary: The caller's own orgs
+      tags:
+      - Organizations
+      x-audience: signed_in
+      x-who: Signed in
+      parameters:
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/capstan/organization.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    post:
+      operationId: post_orgs
+      summary: Create an org directly
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - $ref: ./shared.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/capstan/organization.json
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/organization.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /orgs/{id}/locations:
+    get:
+      operationId: get_orgs_id_locations
+      summary: The org's locations with their hours
+      tags:
+      - Organizations
+      x-audience: public
+      x-who: Anyone
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/capstan/location.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    post:
+      operationId: post_orgs_id_locations
+      summary: Add a location
+      tags:
+      - Organizations
+      x-audience: capability
+      x-who: A member who may edit the org
+      x-capability: capstan.org.edit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: ./shared.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/capstan/location.json
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/location.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /locations/{id}:
+    patch:
+      operationId: patch_locations_id
+      summary: Change a location
+      tags:
+      - Organizations
+      x-audience: capability
+      x-who: A member who may edit the org
+      x-capability: capstan.org.edit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/capstan/location.json
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/location.json
+        '409':
+          $ref: ./shared.yaml#/components/responses/Conflict
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    delete:
+      operationId: delete_locations_id
+      summary: Remove a location
+      tags:
+      - Organizations
+      x-audience: capability
+      x-who: A member who may edit the org
+      x-capability: capstan.org.edit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /orgs/{id}/history:
+    get:
+      operationId: get_orgs_id_history
+      summary: The org's edit history
+      tags:
+      - Organizations
+      x-audience: capability
+      x-who: A member who may edit the org
+      x-capability: capstan.org.edit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/capstan/history-entry.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /orgs/{id}/credentials:
+    get:
+      operationId: get_orgs_id_credentials
+      summary: Which key slots are filled, and when. Never the keys
+      tags:
+      - Organizations
+      x-audience: slot
+      x-who: A member who holds the capability the slot names
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/capstan/credential-slot.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /orgs/{id}/credentials/{slot}:
+    put:
+      operationId: put_orgs_id_credentials_slot
+      summary: Set or replace a key
+      tags:
+      - Organizations
+      x-audience: slot
+      x-who: A member who holds the capability the slot names
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: slot
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                value:
+                  type: string
+                  writeOnly: true
+              required:
+              - value
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/credential-slot.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    delete:
+      operationId: delete_orgs_id_credentials_slot
+      summary: Remove a key
+      tags:
+      - Organizations
+      x-audience: slot
+      x-who: A member who holds the capability the slot names
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: slot
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /orgs/{id}/members:
+    get:
+      operationId: get_orgs_id_members
+      summary: The org's members, by name
+      tags:
+      - Members
+      description: A caller who may manage members also gets each member's email, status and roles, and the open
+        invitations.
+      x-audience: member
+      x-who: A member
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/capstan/membership.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                  invitations:
+                    type: array
+                    items:
+                      $ref: ../schemas/capstan/invitation.json
+                    x-audience: manager
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    post:
+      operationId: post_orgs_id_members
+      summary: Add a member directly
+      tags:
+      - Members
+      description: Give account for an existing person, or email for a new one.
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: ./shared.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                account:
+                  type: string
+                  format: uuid
+                email:
+                  type: string
+                  format: email
+                roles:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/membership.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /orgs/{id}/invitations:
+    post:
+      operationId: post_orgs_id_invitations
+      summary: Invite a person by email
+      tags:
+      - Members
+      description: Raises a capstan.invitation request. The invitation is created and emailed when an admin approves
+        it.
+      x-audience: capability
+      x-who: A member who may manage members
+      x-capability: capstan.members.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: ./shared.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                role:
+                  type: string
+              required:
+              - email
+              - role
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/request.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /invitations/{id}:
+    delete:
+      operationId: delete_invitations_id
+      summary: Withdraw an invitation
+      tags:
+      - Members
+      x-audience: capability
+      x-who: A member who may manage members
+      x-capability: capstan.members.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /invitations/accept:
+    post:
+      operationId: post_invitations_accept
+      summary: Accept an invitation
+      tags:
+      - Members
+      x-audience: signed_in
+      x-who: Signed in, with the invitation's token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+              required:
+              - token
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/membership.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /orgs/{id}/members/me:
+    delete:
+      operationId: delete_orgs_id_members_me
+      summary: Leave the org
+      tags:
+      - Members
+      x-audience: member
+      x-who: A member
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /orgs/{id}/members/{member}:
+    patch:
+      operationId: patch_orgs_id_members_member
+      summary: Change a member's roles, or suspend them
+      tags:
+      - Members
+      description: Nobody can grant a role that holds a capability they lack.
+      x-audience: capability
+      x-who: A member who may manage members, for roles. A site admin, for status
+      x-capability: capstan.members.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: member
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - active
+                  - suspended
+                roles:
+                  type: array
+                  items:
+                    $ref: ../schemas/capstan/role-binding.json
+                version:
+                  type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/membership.json
+        '409':
+          $ref: ./shared.yaml#/components/responses/Conflict
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    delete:
+      operationId: delete_orgs_id_members_member
+      summary: Remove a member
+      tags:
+      - Members
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: member
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /requests:
+    post:
+      operationId: post_requests
+      summary: Start a request
+      tags:
+      - Requests
+      description: A capstan.new_org request starts as a draft that the wizard fills. Other types start as pending.
+      x-audience: signed_in
+      x-who: Signed in
+      parameters:
+      - $ref: ./shared.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type:
+                  type: string
+                org:
+                  type: string
+                  format: uuid
+                payload:
+                  type: object
+              required:
+              - type
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/request.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    get:
+      operationId: get_requests
+      summary: The caller's own requests
+      tags:
+      - Requests
+      x-audience: signed_in
+      x-who: Signed in
+      parameters:
+      - name: scope
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - mine
+          - all
+        description: all is the approvals queue, for site admins
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only requests in this state
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only requests of this type
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/capstan/request.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /requests/{id}:
+    get:
+      operationId: get_requests_id
+      summary: One request and its status
+      tags:
+      - Requests
+      x-audience: author
+      x-who: Its author
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/request.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    patch:
+      operationId: patch_requests_id
+      summary: Save a wizard step, including the parts addons add
+      tags:
+      - Requests
+      x-audience: author
+      x-who: Its author, while it is a draft
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                payload:
+                  type: object
+                version:
+                  type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/request.json
+        '409':
+          $ref: ./shared.yaml#/components/responses/Conflict
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /requests/{id}/submit:
+    post:
+      operationId: post_requests_id_submit
+      summary: Send the draft for approval
+      tags:
+      - Requests
+      x-audience: author
+      x-who: Its author
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/request.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /requests/{id}/cancel:
+    post:
+      operationId: post_requests_id_cancel
+      summary: Cancel a request
+      tags:
+      - Requests
+      x-audience: author
+      x-who: Its author
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/request.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /requests/{id}/credentials:
+    get:
+      operationId: get_requests_id_credentials
+      summary: Which keys the draft holds. Never the keys
+      tags:
+      - Requests
+      x-audience: author
+      x-who: Its author, while it is a draft
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/capstan/credential-slot.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /requests/{id}/credentials/{slot}:
+    put:
+      operationId: put_requests_id_credentials_slot
+      summary: Set a key that the draft needs
+      tags:
+      - Requests
+      description: It moves to the org on approval and is deleted when the request is cancelled or rejected.
+      x-audience: author
+      x-who: Its author, while it is a draft
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: slot
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                value:
+                  type: string
+                  writeOnly: true
+              required:
+              - value
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/credential-slot.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    delete:
+      operationId: delete_requests_id_credentials_slot
+      summary: Remove a key from the draft
+      tags:
+      - Requests
+      x-audience: author
+      x-who: Its author, while it is a draft
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: slot
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /requests/{id}/approve:
+    post:
+      operationId: post_requests_id_approve
+      summary: Approve a request
+      tags:
+      - Requests
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+                  description: Shown to the people affected
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/request.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /requests/{id}/reject:
+    post:
+      operationId: post_requests_id_reject
+      summary: Reject a request
+      tags:
+      - Requests
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+                  description: Shown to the people affected
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/request.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /notifications:
+    get:
+      operationId: get_notifications
+      summary: The caller's notifications
+      tags:
+      - Notifications
+      x-audience: signed_in
+      x-who: Signed in
+      parameters:
+      - name: unread
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only unread ones
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/capstan/notification.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /notifications/read:
+    post:
+      operationId: post_notifications_read
+      summary: Mark one, several or all as read
+      tags:
+      - Notifications
+      x-audience: signed_in
+      x-who: Signed in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                all:
+                  type: boolean
+      responses:
+        '204':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /documents:
+    get:
+      operationId: get_documents
+      summary: The current published version of each document
+      tags:
+      - Documents
+      x-audience: public
+      x-who: Anyone
+      security: []
+      parameters:
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/capstan/document.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /documents/{key}:
+    get:
+      operationId: get_documents_key
+      summary: One document's current version
+      tags:
+      - Documents
+      x-audience: public
+      x-who: Anyone
+      security: []
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/document.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /documents/{key}/acceptances:
+    post:
+      operationId: post_documents_key_acceptances
+      summary: Accept the current version
+      tags:
+      - Documents
+      x-audience: signed_in
+      x-who: Signed in
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: ./shared.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                context:
+                  type: string
+                org:
+                  type: string
+                  format: uuid
+              required:
+              - context
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/acceptance.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /documents/{key}/versions:
+    post:
+      operationId: post_documents_key_versions
+      summary: Publish a new version of a document
+      tags:
+      - Documents
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: ./shared.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/capstan/document.json
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/document.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /uploads:
+    post:
+      operationId: post_uploads
+      summary: Send an image
+      tags:
+      - Uploads
+      x-audience: member
+      x-who: A member, for one of their orgs
+      parameters:
+      - $ref: ./shared.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                org:
+                  type: string
+                  format: uuid
+                file:
+                  type: string
+                  format: binary
+              required:
+              - org
+              - file
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/upload.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /uploads/{id}:
+    delete:
+      operationId: delete_uploads_id
+      summary: Remove an upload that nothing uses
+      tags:
+      - Uploads
+      x-audience: member
+      x-who: A member of the org it belongs to
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /orgs/{id}/suspend:
+    post:
+      operationId: post_orgs_id_suspend
+      summary: Suspend an org
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+                  description: Shown to the people affected
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/organization.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /orgs/{id}/archive:
+    post:
+      operationId: post_orgs_id_archive
+      summary: Archive an org
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+                  description: Shown to the people affected
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/organization.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /orgs/{id}/restore:
+    post:
+      operationId: post_orgs_id_restore
+      summary: Lift a suspension, or restore an archived or deleted org
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+                  description: Shown to the people affected
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/organization.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /history/{id}/revert:
+    post:
+      operationId: post_history_id_revert
+      summary: Restore the version before a change
+      tags:
+      - Admin
+      description: Answers with the new entry that records the revert.
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/history-entry.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /contacts:
+    get:
+      operationId: get_contacts
+      summary: Contacts
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Search by name or email
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/capstan/contact.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /contacts/{id}:
+    get:
+      operationId: get_contacts_id
+      summary: One contact's record
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/contact.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /contacts/{id}/activity:
+    get:
+      operationId: get_contacts_id_activity
+      summary: A contact's activity timeline, newest first
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: org
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this org
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only this activity type
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/capstan/activity-entry.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /contacts/{id}/do-not-email:
+    put:
+      operationId: put_contacts_id_do_not_email
+      summary: Set or lift the do not email flag
+      tags:
+      - Admin
+      description: An admin cannot lift a flag the person set.
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                set:
+                  type: boolean
+                reason:
+                  type: string
+                  enum:
+                  - asked
+                  - bounced
+                  - complaint
+              required:
+              - set
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/contact.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /audit:
+    get:
+      operationId: get_audit
+      summary: The audit log
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: org
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this org
+      - name: event
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Only this event name
+      - name: actor
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only this account
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/capstan/audit-entry.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /templates:
+    get:
+      operationId: get_templates
+      summary: Every message template and the layout
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/capstan/email-template.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /templates/{key}:
+    get:
+      operationId: get_templates_key
+      summary: One template
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/email-template.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    put:
+      operationId: put_templates_key
+      summary: Save a template
+      tags:
+      - Admin
+      description: Refused when a required variable is missing.
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/capstan/email-template.json
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/email-template.json
+        '409':
+          $ref: ./shared.yaml#/components/responses/Conflict
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /templates/{key}/reset:
+    post:
+      operationId: post_templates_key_reset
+      summary: Return a template to its default
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/email-template.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /templates/{key}/preview:
+    post:
+      operationId: post_templates_key_preview
+      summary: Show a template with sample values
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                subject:
+                  type:
+                  - string
+                  - 'null'
+                body_html:
+                  type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  subject:
+                    type:
+                    - string
+                    - 'null'
+                  html:
+                    type: string
+                  text:
+                    type: string
+                required:
+                - subject
+                - html
+                - text
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /templates/{key}/send-test:
+    post:
+      operationId: post_templates_key_send_test
+      summary: Send the template, with sample values, to the caller
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                subject:
+                  type:
+                  - string
+                  - 'null'
+                body_html:
+                  type: string
+      responses:
+        '204':
+          description: Done
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /mail-log:
+    get:
+      operationId: get_mail_log
+      summary: The mail log, which holds no message bodies
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      parameters:
+      - $ref: ./shared.yaml#/components/parameters/Limit
+      - $ref: ./shared.yaml#/components/parameters/Cursor
+      - $ref: ./shared.yaml#/components/parameters/UpdatedSince
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      anyOf:
+                      - $ref: ../schemas/capstan/mail-log-entry.json
+                      - $ref: ../schemas/common/deleted.json
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - items
+                - next_cursor
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+  /settings:
+    get:
+      operationId: get_settings
+      summary: The settings that govern rules
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/settings.json
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+    patch:
+      operationId: patch_settings
+      summary: Change settings
+      tags:
+      - Admin
+      x-audience: admin
+      x-who: A site admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/capstan/settings.json
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/capstan/settings.json
+        '409':
+          $ref: ./shared.yaml#/components/responses/Conflict
+        default:
+          $ref: ./shared.yaml#/components/responses/Error
+components:
+  securitySchemes:
+    session:
+      $ref: ./shared.yaml#/components/securitySchemes/session
+    token:
+      $ref: ./shared.yaml#/components/securitySchemes/token

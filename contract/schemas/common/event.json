@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Event",
+  "description": "The fields every event carries (rule 15). What each event adds is in data, and is listed in registry/events.json.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "name": {
+      "type": "string",
+      "description": "See registry/events.json"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The version of this event's payload"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "actor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "The acting account. Null for the system or a visitor"
+    },
+    "org": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "subject": {
+      "anyOf": [
+        {
+          "$ref": "./reference.json"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The record it concerns"
+    },
+    "data": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "version",
+    "occurred_at",
+    "actor",
+    "org",
+    "subject",
+    "data"
+  ]
+}

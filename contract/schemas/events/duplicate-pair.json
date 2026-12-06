@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Duplicate pair",
+  "description": "Two event records in one org that look like the same event.",
+  "x-audience": "events_editor",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "org": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "events_editor"
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "readOnly": true,
+      "x-audience": "events_editor"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "kept_one",
+        "different"
+      ],
+      "readOnly": true,
+      "x-audience": "events_editor"
+    },
+    "kept": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "The record that was kept. The other is hidden",
+      "readOnly": true,
+      "x-audience": "events_editor"
+    },
+    "resolved_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "events_editor"
+    },
+    "resolved_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "readOnly": true,
+      "x-audience": "events_editor"
+    }
+  },
+  "required": [
+    "org",
+    "events",
+    "status",
+    "kept",
+    "resolved_by",
+    "resolved_at"
+  ]
+}

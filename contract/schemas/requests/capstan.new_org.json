@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "capstan.new_org",
+  "description": "A new organization, filled by the wizard. Each addon's part sits under the addon's name.",
+  "type": "object",
+  "properties": {
+    "org": {
+      "$ref": "../capstan/organization.json"
+    },
+    "locations": {
+      "type": "array",
+      "items": {
+        "$ref": "../capstan/location.json"
+      }
+    },
+    "helm": {
+      "type": "object",
+      "properties": {
+        "listing": {
+          "$ref": "../helm/listing.json"
+        },
+        "proposals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "taxonomy": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "parent": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "taxonomy",
+              "name"
+            ]
+          }
+        }
+      }
+    },
+    "capstan-events": {
+      "type": "object",
+      "properties": {
+        "feeds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "settings": {
+                "type": "object"
+              },
+              "redirects_to_source": {
+                "type": "boolean"
+              },
+              "consent": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "source",
+              "settings"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "org"
+  ]
+}

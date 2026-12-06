@@ -1,0 +1,10 @@
+parameters:
+	level: 8
+	phpVersion: 80100
+	paths:
+		- plugins
+		- tests/php
+	excludePaths:
+		- */vendor/*
+		- */node_modules/*
+	treatPhpDocTypesAsCertain: false

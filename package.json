@@ -1,0 +1,25 @@
+{
+	"name": "capstan",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Capstan, HELM and Capstan Events.",
+	"license": "GPL-2.0-or-later",
+	"type": "module",
+	"engines": {
+		"node": ">=20"
+	},
+	"scripts": {
+		"env:start": "wp-env start",
+		"env:stop": "wp-env stop",
+		"env:clean": "wp-env clean all",
+		"records": "node bin/generate-records.mjs",
+		"check:contract": "node bin/generate-records.mjs --check && node bin/check-contract.mjs",
+		"contract:sync": "node bin/sync-contract.mjs",
+		"contract:verify": "npm --prefix contract ci && npm --prefix contract run verify",
+		"contract:test": "npm --prefix contract test"
+	},
+	"devDependencies": {
+		"@wordpress/env": "^12.3.0",
+		"yaml": "^2.9.1"
+	}
+}

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Role binding",
+  "description": "The only record that grants access inside an org.",
+  "x-audience": "manager",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "membership": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "manager"
+    },
+    "role": {
+      "type": "string",
+      "description": "A role key",
+      "x-audience": "manager"
+    },
+    "scope_type": {
+      "type": "string",
+      "description": "org or object. An open list: a third type is reserved for an org with its sub-orgs",
+      "x-audience": "manager"
+    },
+    "scope": {
+      "type": "string",
+      "format": "uuid",
+      "x-audience": "manager"
+    },
+    "expires_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "x-audience": "manager"
+    },
+    "granted_by": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "manager"
+    }
+  },
+  "required": [
+    "membership",
+    "role",
+    "scope_type",
+    "scope",
+    "expires_at",
+    "granted_by"
+  ]
+}

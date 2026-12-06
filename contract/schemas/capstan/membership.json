@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Membership",
+  "description": "A caller who may manage members gets every field. Other members of the org get org, account and name only.",
+  "x-audience": "member",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "org": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "member"
+    },
+    "account": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "member"
+    },
+    "name": {
+      "type": "string",
+      "description": "The member's name, from their contact",
+      "readOnly": true,
+      "x-audience": "member"
+    },
+    "email": {
+      "type": "string",
+      "format": "email",
+      "readOnly": true,
+      "x-audience": "manager"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "active",
+        "suspended",
+        "removed"
+      ],
+      "readOnly": true,
+      "x-audience": "manager"
+    },
+    "added_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "manager"
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "$ref": "./role-binding.json"
+      },
+      "x-audience": "manager"
+    }
+  },
+  "required": [
+    "org",
+    "account",
+    "name"
+  ]
+}

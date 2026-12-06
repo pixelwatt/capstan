@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Document",
+  "description": "One published version of a document. The id is that version's.",
+  "x-audience": "public",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "description": "Such as site-terms",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "title": {
+      "type": "string",
+      "x-audience": "public"
+    },
+    "number": {
+      "type": "integer",
+      "description": "The document's version number",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "content_html": {
+      "type": "string",
+      "contentMediaType": "text/html",
+      "description": "Already made safe to show (rule 12)",
+      "x-audience": "public"
+    },
+    "content_hash": {
+      "type": "string",
+      "description": "The SHA-256 hash of the content",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "material": {
+      "type": "boolean",
+      "description": "Whether this version asked people to accept again",
+      "x-audience": "public"
+    },
+    "change_summary": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-audience": "public"
+    },
+    "published_at": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "incorporates": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The keys of documents this one includes by reference",
+      "x-audience": "public"
+    },
+    "accepted": {
+      "type": "boolean",
+      "description": "True when the version the caller accepted is at or above the latest material version",
+      "readOnly": true,
+      "x-audience": "signed_in"
+    }
+  },
+  "required": [
+    "key",
+    "title",
+    "number",
+    "content_html",
+    "content_hash",
+    "material",
+    "change_summary",
+    "published_at",
+    "incorporates"
+  ]
+}

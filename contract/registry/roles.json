@@ -1,0 +1,51 @@
+{
+  "description": "The built-in roles. Org manager holds every capability that names it.",
+  "roles": [
+    {
+      "key": "org_manager",
+      "name": "Org manager",
+      "plugin": "capstan",
+      "description": "Every org-level capability. New members get this role by default.",
+      "capabilities": [
+        "capstan.org.edit",
+        "capstan.members.manage",
+        "capstan.org.archive",
+        "helm.listing.edit",
+        "helm.terms.propose",
+        "events.event.edit",
+        "events.feed.manage",
+        "events.feed.key"
+      ]
+    },
+    {
+      "key": "listing_editor",
+      "name": "Listing editor",
+      "plugin": "helm",
+      "description": "Edit the listing and propose terms.",
+      "capabilities": [
+        "helm.listing.edit",
+        "helm.terms.propose"
+      ]
+    },
+    {
+      "key": "events_editor",
+      "name": "Events editor",
+      "plugin": "events",
+      "description": "Create and edit the org's events.",
+      "capabilities": [
+        "events.event.edit"
+      ]
+    },
+    {
+      "key": "feed_manager",
+      "name": "Feed manager",
+      "plugin": "events",
+      "description": "Manage feeds, their keys and the org's events.",
+      "capabilities": [
+        "events.event.edit",
+        "events.feed.manage",
+        "events.feed.key"
+      ]
+    }
+  ]
+}

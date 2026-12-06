@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Event",
+  "description": "The neutral record of one event. Anonymous callers get only published events.",
+  "x-audience": "public",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "org": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "series": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "Set on an occurrence of a repeating series",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "source": {
+      "type": "string",
+      "description": "A source key, or manual for an event created on this site",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "title": {
+      "type": "string",
+      "x-audience": "public"
+    },
+    "description_html": {
+      "type": "string",
+      "contentMediaType": "text/html",
+      "description": "Already filtered (rule 12)",
+      "x-audience": "public"
+    },
+    "starts_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-audience": "public"
+    },
+    "ends_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "x-audience": "public"
+    },
+    "all_day": {
+      "type": "boolean",
+      "x-audience": "public"
+    },
+    "time_zone": {
+      "type": "string",
+      "description": "A named zone, for showing local times (rule 12)",
+      "x-audience": "public"
+    },
+    "location": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/location"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-audience": "public"
+    },
+    "url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uri",
+      "description": "The event's page at its source",
+      "x-audience": "public"
+    },
+    "redirects_to_source": {
+      "type": "boolean",
+      "description": "When true, a client links the title straight to url, as Eventbrite's terms require",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "image": {
+      "anyOf": [
+        {
+          "$ref": "../capstan/upload.json"
+        },
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Read: the upload record. Write: the upload's id. Its text alternative is the event's title",
+      "x-audience": "public"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "scheduled",
+        "cancelled"
+      ],
+      "description": "A cancelled event stays published",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "published",
+        "unpublished",
+        "hidden"
+      ],
+      "description": "unpublished means it left its source. hidden means the org kept the other record of a duplicate pair",
+      "readOnly": true,
+      "x-audience": "member"
+    },
+    "delete_after": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When an unpublished record will be deleted",
+      "readOnly": true,
+      "x-audience": "member"
+    },
+    "feed": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "Null for an event created on this site",
+      "readOnly": true,
+      "x-audience": "member"
+    },
+    "source_event_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "readOnly": true,
+      "x-audience": "member"
+    },
+    "overridden": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The fields edited on this site, which a sync no longer replaces",
+      "readOnly": true,
+      "x-audience": "member"
+    }
+  },
+  "required": [
+    "org",
+    "series",
+    "source",
+    "title",
+    "description_html",
+    "starts_at",
+    "ends_at",
+    "all_day",
+    "time_zone",
+    "location",
+    "url",
+    "redirects_to_source",
+    "image",
+    "status"
+  ],
+  "$defs": {
+    "location": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "org_location": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Set when it is one of the org's locations"
+        }
+      },
+      "required": [
+        "name",
+        "address",
+        "org_location"
+      ]
+    }
+  }
+}

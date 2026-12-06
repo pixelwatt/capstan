@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Listing report",
+  "description": "Read by site admins only, inside the Capstan request it belongs to.",
+  "x-audience": "admin",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "listing": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "wrong_information",
+        "closed_or_moved",
+        "duplicate",
+        "inappropriate",
+        "other"
+      ],
+      "x-audience": "admin"
+    },
+    "message": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-audience": "admin"
+    },
+    "reply_email": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "email",
+      "description": "Kept only with the report and deleted with it",
+      "x-audience": "admin"
+    },
+    "request": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Reports on one listing share one request",
+      "readOnly": true,
+      "x-audience": "admin"
+    }
+  },
+  "required": [
+    "listing",
+    "reason",
+    "message",
+    "reply_email",
+    "request"
+  ]
+}

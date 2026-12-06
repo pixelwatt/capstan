@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Duplicate match",
+  "description": "One published listing that matches a draft. The answer never says which fields matched.",
+  "x-audience": "signed_in",
+  "type": "object",
+  "properties": {
+    "listing": {
+      "type": "string",
+      "format": "uuid",
+      "x-audience": "signed_in"
+    },
+    "name": {
+      "type": "string",
+      "x-audience": "signed_in"
+    },
+    "has_members": {
+      "type": "boolean",
+      "description": "True when the matched org has active members, which turns a merge into a request to join",
+      "x-audience": "signed_in"
+    }
+  },
+  "required": [
+    "listing",
+    "name",
+    "has_members"
+  ]
+}

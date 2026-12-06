@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Form token",
+  "description": "A short-lived token for a public form on a cached page.",
+  "type": "object",
+  "properties": {
+    "token": {
+      "type": "string"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "token",
+    "expires_at"
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Error",
+  "description": "The one shape of every error (rule 11). A 409 from rule 7 also carries conflicts.",
+  "type": "object",
+  "properties": {
+    "code": {
+      "type": "string",
+      "description": "Stable, for programs. Lower case with underscores, such as not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "For people, in the caller's language"
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status"
+    },
+    "fields": {
+      "type": "array",
+      "description": "For a rejected request body: each field and why",
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "reason"
+        ]
+      }
+    },
+    "retry_after": {
+      "type": "integer",
+      "description": "On 429: seconds to wait"
+    },
+    "conflicts": {
+      "type": "array",
+      "description": "On 409: each field that someone else changed, with both values",
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "yours": {},
+          "theirs": {}
+        },
+        "required": [
+          "field",
+          "yours",
+          "theirs"
+        ]
+      }
+    },
+    "version": {
+      "type": "integer",
+      "description": "On 409: the record's version now"
+    }
+  },
+  "required": [
+    "code",
+    "message",
+    "status"
+  ]
+}

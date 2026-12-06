@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Import",
+  "description": "A bulk import from a CSV file. Site admins only.",
+  "x-audience": "admin",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "file_name": {
+      "type": "string",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "started_by": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "previewed",
+        "running",
+        "finished",
+        "failed"
+      ],
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "publish": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Whether new listings are published or left as drafts. Set when the import is run",
+      "x-audience": "admin"
+    },
+    "counts": {
+      "$ref": "#/$defs/counts",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/row"
+      },
+      "description": "Each row that has an error or a match",
+      "x-audience": "admin"
+    },
+    "unknown_terms": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/unknown_term"
+      },
+      "description": "Categories in the file that do not exist",
+      "x-audience": "admin"
+    }
+  },
+  "required": [
+    "file_name",
+    "started_by",
+    "status",
+    "publish",
+    "counts",
+    "rows",
+    "unknown_terms"
+  ],
+  "$defs": {
+    "counts": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "integer"
+        },
+        "to_create": {
+          "type": "integer"
+        },
+        "matched": {
+          "type": "integer"
+        },
+        "errors": {
+          "type": "integer"
+        },
+        "done": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rows",
+        "to_create",
+        "matched",
+        "errors",
+        "done"
+      ]
+    },
+    "row": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "match": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "The matched listing"
+        },
+        "choice": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "skip",
+            "update",
+            null
+          ]
+        }
+      },
+      "required": [
+        "number",
+        "errors",
+        "match",
+        "choice"
+      ]
+    },
+    "unknown_term": {
+      "type": "object",
+      "properties": {
+        "taxonomy": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "map_to": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "An existing term to use instead"
+        },
+        "create": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "taxonomy",
+        "name",
+        "map_to",
+        "create"
+      ]
+    }
+  }
+}

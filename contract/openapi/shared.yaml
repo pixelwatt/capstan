@@ -1,0 +1,66 @@
+openapi: 3.1.0
+info:
+  title: Capstan contract, shared parts
+  version: 0.1.0
+  license:
+    name: MIT
+    identifier: MIT
+paths: {}
+components:
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+      description: Rule 10
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+      description: The next_cursor of the page before (rule 10)
+    UpdatedSince:
+      name: updated_since
+      in: query
+      schema:
+        type: string
+        format: date-time
+      description: Only records changed at or after this time, in the order they changed. Deleted records appear
+        as stubs for 30 days (rule 9)
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      schema:
+        type: string
+        maxLength: 255
+      description: Sent again with the same key within 24 hours, the request returns the first result and creates
+        nothing (rule 8)
+  responses:
+    Error:
+      description: Any error (rule 11). 401 when sign-in is needed, 403 when the account is not allowed, 404 where
+        forbidden would reveal a hidden record, 429 when rate limited.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/common/error.json
+    Conflict:
+      description: Someone else changed one of the same fields. The body carries both values for each (rule 7).
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/common/error.json
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: session
+      description: 'Local mode: the WordPress site''s own session. How the caller proved itself is outside the contract
+        (rule 3).'
+    token:
+      type: http
+      scheme: bearer
+      description: 'Remote mode: a token from the external system (rule 3).'

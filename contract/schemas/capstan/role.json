@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Role",
+  "description": "A named list of capabilities. Built-in roles are defined in code.",
+  "x-audience": "signed_in",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "readOnly": true,
+      "x-audience": "signed_in"
+    },
+    "name": {
+      "type": "string",
+      "x-audience": "signed_in"
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "x-audience": "signed_in"
+    },
+    "built_in": {
+      "type": "boolean",
+      "readOnly": true,
+      "x-audience": "signed_in"
+    }
+  },
+  "required": [
+    "key",
+    "name",
+    "capabilities",
+    "built_in"
+  ]
+}

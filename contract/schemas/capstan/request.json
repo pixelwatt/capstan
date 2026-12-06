@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Request",
+  "description": "One item in the approval queue. Returned to its author and to site admins.",
+  "x-audience": "author",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "description": "The key of a registered request type. See registry/request-types.json",
+      "x-audience": "author"
+    },
+    "org": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "The org the request is about. Null on a new organization request until it is approved",
+      "x-audience": "author"
+    },
+    "requester": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "Null when a visitor raised it, as with a listing report",
+      "readOnly": true,
+      "x-audience": "author"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "pending",
+        "approved",
+        "rejected",
+        "cancelled"
+      ],
+      "readOnly": true,
+      "x-audience": "author"
+    },
+    "payload": {
+      "type": "object",
+      "description": "The proposed content. The type sets its shape, and an addon's part sits under the addon's name",
+      "x-audience": "author"
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/change"
+      },
+      "description": "Each field that would change, with its value now and the proposed one",
+      "readOnly": true,
+      "x-audience": "author"
+    },
+    "submitted_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "readOnly": true,
+      "x-audience": "author"
+    },
+    "decided_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "decided_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "readOnly": true,
+      "x-audience": "author"
+    },
+    "decision_note": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The admin's note, which the requester sees",
+      "readOnly": true,
+      "x-audience": "author"
+    }
+  },
+  "required": [
+    "type",
+    "org",
+    "requester",
+    "status",
+    "payload",
+    "changes",
+    "submitted_at",
+    "decided_at",
+    "decision_note"
+  ],
+  "$defs": {
+    "change": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "before": {
+          "description": "The value before. Any type"
+        },
+        "after": {
+          "description": "The value after. Any type"
+        }
+      },
+      "required": [
+        "field",
+        "before",
+        "after"
+      ]
+    }
+  }
+}

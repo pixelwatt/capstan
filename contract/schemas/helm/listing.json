@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Listing",
+  "description": "The public directory page for one org. An anonymous caller can read only published listings.",
+  "x-audience": "public",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "org": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The org it lists. The org's website, phone, social accounts and locations are read from the org",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "directory": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "pending",
+        "published",
+        "suspended"
+      ],
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "name": {
+      "type": "string",
+      "description": "A copy of the org's name",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "logo": {
+      "anyOf": [
+        {
+          "$ref": "../capstan/upload.json"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A copy of the org's logo",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "logo_background": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "description_html": {
+      "type": "string",
+      "contentMediaType": "text/html",
+      "description": "Already made safe to show (rule 12)",
+      "x-audience": "public"
+    },
+    "short_description": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Plain text, as entered",
+      "x-audience": "public"
+    },
+    "excerpt": {
+      "type": "string",
+      "description": "The short description, or the start of the description when there is none",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "photos": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/photo"
+      },
+      "description": "In display order, up to the site's photo limit",
+      "x-audience": "public"
+    },
+    "year_founded": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "x-audience": "public"
+    },
+    "budget_band": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "under_50k",
+        "50k_250k",
+        "250k_1m",
+        "1m_5m",
+        "over_5m",
+        null
+      ],
+      "description": "Yearly budget in US dollars. Null leaves it off the listing",
+      "x-audience": "public"
+    },
+    "external_calendar_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uri",
+      "x-audience": "public"
+    },
+    "terms": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "description": "The terms it is filed under",
+      "x-audience": "public"
+    },
+    "last_edited_at": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "last_edited_by": {
+      "type": "string",
+      "description": "The member's name, or the site's generic line, by that member's attribution preference",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "proposals": {
+      "type": "array",
+      "items": {
+        "$ref": "./term-proposal.json"
+      },
+      "description": "The pending term proposals for this listing",
+      "readOnly": true,
+      "x-audience": "member"
+    }
+  },
+  "required": [
+    "org",
+    "directory",
+    "status",
+    "name",
+    "logo",
+    "logo_background",
+    "description_html",
+    "short_description",
+    "excerpt",
+    "photos",
+    "year_founded",
+    "budget_band",
+    "external_calendar_url",
+    "terms",
+    "last_edited_at",
+    "last_edited_by"
+  ],
+  "$defs": {
+    "photo": {
+      "type": "object",
+      "properties": {
+        "upload": {
+          "anyOf": [
+            {
+              "$ref": "../capstan/upload.json"
+            },
+            {
+              "type": "string",
+              "format": "uuid"
+            }
+          ],
+          "description": "Read: the upload record. Write: the upload's id"
+        },
+        "alt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "An optional description. When empty, a client uses \"Photo from\" and the org's name"
+        }
+      },
+      "required": [
+        "upload",
+        "alt"
+      ]
+    }
+  }
+}

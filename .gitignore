@@ -1,0 +1,13 @@
+/vendor/
+node_modules/
+/plugins/*/build/
+.wp-env.override.json
+.phpunit.result.cache
+.env
+*.log
+.DS_Store
+
+# Claude Code: per-person files and the worktrees it makes for parallel sessions.
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/

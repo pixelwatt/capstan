@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "events.feed_resume",
+  "description": "A member asks an admin to resume a feed the admin paused.",
+  "type": "object",
+  "properties": {
+    "feed": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "pause_note": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "readOnly": true
+    }
+  },
+  "required": [
+    "feed"
+  ]
+}

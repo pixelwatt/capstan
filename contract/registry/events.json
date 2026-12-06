@@ -1,0 +1,529 @@
+{
+  "description": "Every event. Each one carries the fields in schemas/common/event.json, and adds what is listed under data. A core event has no prefix, and an addon's event starts with the addon's name.",
+  "envelope": "schemas/common/event.json",
+  "events": [
+    {
+      "name": "account.created",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "An account is created",
+      "data": {
+        "how": "signup, claim, invitation or admin"
+      }
+    },
+    {
+      "name": "account.verified",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "An email address is verified",
+      "data": {}
+    },
+    {
+      "name": "account.email_changed",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "A new email address is confirmed",
+      "data": {}
+    },
+    {
+      "name": "account.locked",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "The account's state changes",
+      "data": {}
+    },
+    {
+      "name": "account.unlocked",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "The account's state changes",
+      "data": {}
+    },
+    {
+      "name": "account.closed",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "The account's state changes",
+      "data": {}
+    },
+    {
+      "name": "contact.created",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "A contact is created",
+      "data": {
+        "origin": "How it was created"
+      }
+    },
+    {
+      "name": "contact.updated",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "A contact is corrected",
+      "data": {
+        "fields": "The names of the fields that changed"
+      }
+    },
+    {
+      "name": "contact.do_not_email_changed",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "The flag is set or lifted",
+      "data": {
+        "set": "Whether it is now set",
+        "set_by": "person, admin or system",
+        "reason": "asked, bounced or complaint"
+      }
+    },
+    {
+      "name": "contact.consent_changed",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "Consent to an org's mailings changes",
+      "data": {
+        "consent": "The new state",
+        "source": "Where it was recorded"
+      }
+    },
+    {
+      "name": "contact.exported",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "Contacts or activity are exported",
+      "data": {
+        "count": "How many records"
+      }
+    },
+    {
+      "name": "org.created",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "An admin creates an org directly",
+      "data": {}
+    },
+    {
+      "name": "org.approved",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "A new organization request is approved",
+      "data": {
+        "request": "The request's id"
+      }
+    },
+    {
+      "name": "org.suspended",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "The org's state changes",
+      "data": {}
+    },
+    {
+      "name": "org.archived",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "The org's state changes",
+      "data": {}
+    },
+    {
+      "name": "org.restored",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "The org's state changes",
+      "data": {}
+    },
+    {
+      "name": "org.purged",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "The org's state changes",
+      "data": {}
+    },
+    {
+      "name": "org.deleted",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "An org is deleted, softly",
+      "data": {
+        "permanent_at": "When the deletion becomes permanent"
+      }
+    },
+    {
+      "name": "member.invited",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "An invitation is emailed, after approval",
+      "data": {
+        "role": "The role key"
+      }
+    },
+    {
+      "name": "member.joined",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "A membership becomes active",
+      "data": {
+        "how": "new_org, claim, invitation, merge or admin"
+      }
+    },
+    {
+      "name": "member.suspended",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "A membership is suspended or ends",
+      "data": {}
+    },
+    {
+      "name": "member.removed",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "A membership is suspended or ends",
+      "data": {}
+    },
+    {
+      "name": "member.left",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "A membership is suspended or ends",
+      "data": {}
+    },
+    {
+      "name": "member.roles_changed",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "A role binding is added, changed or ended",
+      "data": {
+        "role": "The role key",
+        "scope_type": "org or object",
+        "scope": "The scope's id"
+      }
+    },
+    {
+      "name": "invitation.withdrawn",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "An invitation ends unused",
+      "data": {}
+    },
+    {
+      "name": "invitation.expired",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "An invitation ends unused",
+      "data": {}
+    },
+    {
+      "name": "request.submitted",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "A request moves",
+      "data": {
+        "type": "The request type's key"
+      }
+    },
+    {
+      "name": "request.cancelled",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "A request moves",
+      "data": {
+        "type": "The request type's key"
+      }
+    },
+    {
+      "name": "request.approved",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "An admin decides a request",
+      "data": {
+        "type": "The request type's key",
+        "note": "The admin's note, or null"
+      }
+    },
+    {
+      "name": "request.rejected",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "An admin decides a request",
+      "data": {
+        "type": "The request type's key",
+        "note": "The admin's note, or null"
+      }
+    },
+    {
+      "name": "claim.disputed",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "The org's contact says a claim is not theirs",
+      "data": {
+        "request": "The request's id"
+      }
+    },
+    {
+      "name": "record.edited",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "An org, a location or an addon's record is changed after approval",
+      "data": {
+        "entry": "The history entry's id"
+      }
+    },
+    {
+      "name": "record.reverted",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "An admin restores the version before a change",
+      "data": {
+        "entry": "The new history entry's id",
+        "reverts": "The entry it undid"
+      }
+    },
+    {
+      "name": "document.published",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "A version of a document is published",
+      "data": {
+        "key": "The document's key",
+        "number": "The version number",
+        "material": "Whether people must accept again"
+      }
+    },
+    {
+      "name": "document.accepted",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "A person accepts a version, or is shown one",
+      "data": {
+        "document_version": "The version's id",
+        "kind": "accepted or shown"
+      }
+    },
+    {
+      "name": "credential.set",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "A key is set, removed, or refused by its source",
+      "data": {
+        "slot": "The slot's key",
+        "scope": "site, org or request"
+      }
+    },
+    {
+      "name": "credential.removed",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "A key is set, removed, or refused by its source",
+      "data": {
+        "slot": "The slot's key",
+        "scope": "site, org or request"
+      }
+    },
+    {
+      "name": "credential.failed",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "A key is set, removed, or refused by its source",
+      "data": {
+        "slot": "The slot's key",
+        "scope": "site, org or request"
+      }
+    },
+    {
+      "name": "settings.changed",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "An admin changes a setting or a template",
+      "data": {
+        "changed": "The names that changed"
+      }
+    },
+    {
+      "name": "template.changed",
+      "plugin": "capstan",
+      "version": 1,
+      "when": "An admin changes a setting or a template",
+      "data": {
+        "changed": "The names that changed"
+      }
+    },
+    {
+      "name": "helm.listing.submitted",
+      "plugin": "helm",
+      "version": 1,
+      "when": "A listing's state changes",
+      "data": {}
+    },
+    {
+      "name": "helm.listing.published",
+      "plugin": "helm",
+      "version": 1,
+      "when": "A listing's state changes",
+      "data": {}
+    },
+    {
+      "name": "helm.listing.suspended",
+      "plugin": "helm",
+      "version": 1,
+      "when": "A listing's state changes",
+      "data": {}
+    },
+    {
+      "name": "helm.listing.restored",
+      "plugin": "helm",
+      "version": 1,
+      "when": "A listing's state changes",
+      "data": {}
+    },
+    {
+      "name": "helm.listing.reported",
+      "plugin": "helm",
+      "version": 1,
+      "when": "A visitor reports a listing",
+      "data": {
+        "reason": "The reason chosen"
+      }
+    },
+    {
+      "name": "helm.term.proposed",
+      "plugin": "helm",
+      "version": 1,
+      "when": "A member proposes a term",
+      "data": {
+        "taxonomy": "The taxonomy's id",
+        "name": "The term asked for"
+      }
+    },
+    {
+      "name": "helm.import.finished",
+      "plugin": "helm",
+      "version": 1,
+      "when": "A bulk import ends",
+      "data": {
+        "counts": "The import's counts"
+      }
+    },
+    {
+      "name": "events.event.created",
+      "plugin": "events",
+      "version": 1,
+      "when": "An event is created, changed, cancelled or removed",
+      "data": {
+        "by": "person or sync"
+      }
+    },
+    {
+      "name": "events.event.updated",
+      "plugin": "events",
+      "version": 1,
+      "when": "An event is created, changed, cancelled or removed",
+      "data": {
+        "by": "person or sync"
+      }
+    },
+    {
+      "name": "events.event.cancelled",
+      "plugin": "events",
+      "version": 1,
+      "when": "An event is created, changed, cancelled or removed",
+      "data": {
+        "by": "person or sync"
+      }
+    },
+    {
+      "name": "events.event.removed",
+      "plugin": "events",
+      "version": 1,
+      "when": "An event is created, changed, cancelled or removed",
+      "data": {
+        "by": "person or sync"
+      }
+    },
+    {
+      "name": "events.event.unpublished",
+      "plugin": "events",
+      "version": 1,
+      "when": "An event leaves its source, or returns within 30 days",
+      "data": {}
+    },
+    {
+      "name": "events.event.republished",
+      "plugin": "events",
+      "version": 1,
+      "when": "An event leaves its source, or returns within 30 days",
+      "data": {}
+    },
+    {
+      "name": "events.feed.added",
+      "plugin": "events",
+      "version": 1,
+      "when": "A feed's state changes",
+      "data": {}
+    },
+    {
+      "name": "events.feed.activated",
+      "plugin": "events",
+      "version": 1,
+      "when": "A feed's state changes",
+      "data": {}
+    },
+    {
+      "name": "events.feed.resumed",
+      "plugin": "events",
+      "version": 1,
+      "when": "A feed's state changes",
+      "data": {}
+    },
+    {
+      "name": "events.feed.removed",
+      "plugin": "events",
+      "version": 1,
+      "when": "A feed's state changes",
+      "data": {}
+    },
+    {
+      "name": "events.feed.paused",
+      "plugin": "events",
+      "version": 1,
+      "when": "A feed is paused",
+      "data": {
+        "paused_by": "member, admin or system"
+      }
+    },
+    {
+      "name": "events.feed.failing",
+      "plugin": "events",
+      "version": 1,
+      "when": "A feed is marked as failing, or pulls again",
+      "data": {
+        "last_error": "A short reason, or null"
+      }
+    },
+    {
+      "name": "events.feed.recovered",
+      "plugin": "events",
+      "version": 1,
+      "when": "A feed is marked as failing, or pulls again",
+      "data": {
+        "last_error": "A short reason, or null"
+      }
+    },
+    {
+      "name": "events.duplicate.flagged",
+      "plugin": "events",
+      "version": 1,
+      "when": "A likely duplicate is found, or the org settles one",
+      "data": {
+        "pair": "The duplicate pair's id"
+      }
+    },
+    {
+      "name": "events.duplicate.settled",
+      "plugin": "events",
+      "version": 1,
+      "when": "A likely duplicate is found, or the org settles one",
+      "data": {
+        "pair": "The duplicate pair's id"
+      }
+    }
+  ]
+}

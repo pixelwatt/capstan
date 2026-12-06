@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Audit entry",
+  "description": "Who changed what. Site admins only.",
+  "x-audience": "admin",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "event": {
+      "type": "string",
+      "description": "The name of the event. See registry/events.json",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "actor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "org": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "subject": {
+      "anyOf": [
+        {
+          "$ref": "../common/reference.json"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "data": {
+      "type": "object",
+      "description": "Never a secret or a message body",
+      "readOnly": true,
+      "x-audience": "admin"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true,
+      "x-audience": "admin"
+    }
+  },
+  "required": [
+    "event",
+    "actor",
+    "org",
+    "subject",
+    "data",
+    "occurred_at"
+  ]
+}

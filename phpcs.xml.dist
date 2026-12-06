@@ -1,0 +1,60 @@
+<?xml version="1.0"?>
+<ruleset name="Capstan">
+	<description>WordPress Coding Standards for Capstan, HELM and Capstan Events.</description>
+
+	<file>plugins</file>
+	<file>tests/php</file>
+
+	<arg name="extensions" value="php"/>
+	<arg name="basepath" value="."/>
+	<arg name="colors"/>
+	<arg value="sp"/>
+	<arg name="parallel" value="8"/>
+
+	<exclude-pattern>*/vendor/*</exclude-pattern>
+	<exclude-pattern>*/node_modules/*</exclude-pattern>
+	<exclude-pattern>*/build/*</exclude-pattern>
+
+	<!-- The lowest versions the plugins support. -->
+	<config name="testVersion" value="8.1-"/>
+	<config name="minimum_wp_version" value="7.0"/>
+
+	<rule ref="WordPress-Extra">
+		<!-- Classes live under src/ and are autoloaded by PSR-4, so a file is named after its class. -->
+		<exclude name="WordPress.Files.FileName"/>
+		<!-- Short arrays are allowed. -->
+		<exclude name="Universal.Arrays.DisallowShortArraySyntax"/>
+	</rule>
+	<rule ref="WordPress-Docs"/>
+	<rule ref="PHPCompatibilityWP"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="capstan"/>
+				<element value="helm"/>
+				<element value="capstan-events"/>
+				<element value="capstan-test-addon"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="capstan"/>
+				<element value="helm"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!-- A record's fields are named by the contract, so one may be called $parent. -->
+	<rule ref="Universal.NamingConventions.NoReservedKeywordParameterNames">
+		<exclude-pattern>*/Contracts/Records/*</exclude-pattern>
+	</rule>
+
+	<!-- Tests name their classes and methods for PHPUnit. -->
+	<rule ref="WordPress.NamingConventions.ValidFunctionName">
+		<exclude-pattern>tests/php/*</exclude-pattern>
+	</rule>
+</ruleset>

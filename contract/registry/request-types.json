@@ -1,0 +1,107 @@
+{
+  "description": "Every request type in the approval queue. Each payload is a schema under schemas/requests.",
+  "request_types": [
+    {
+      "key": "capstan.new_org",
+      "plugin": "capstan",
+      "raised_by": "capstan/v1 POST /requests",
+      "requires": "signed_in",
+      "starts_as": "draft",
+      "payload": "schemas/requests/capstan.new_org.json",
+      "on_approval": "The org and the requester's membership become active, and each addon acts on its part."
+    },
+    {
+      "key": "capstan.claim",
+      "plugin": "capstan",
+      "raised_by": "capstan/v1 POST /requests",
+      "requires": "signed_in",
+      "starts_as": "pending",
+      "payload": "schemas/requests/capstan.claim.json",
+      "on_approval": "The requester becomes a member of the org."
+    },
+    {
+      "key": "capstan.invitation",
+      "plugin": "capstan",
+      "raised_by": "capstan/v1 POST /orgs/{id}/invitations",
+      "requires": "capstan.members.manage",
+      "starts_as": "pending",
+      "payload": "schemas/requests/capstan.invitation.json",
+      "on_approval": "The invitation is created and emailed."
+    },
+    {
+      "key": "capstan.member_removal",
+      "plugin": "capstan",
+      "raised_by": "capstan/v1 POST /requests",
+      "requires": "capstan.members.manage",
+      "starts_as": "pending",
+      "payload": "schemas/requests/capstan.member_removal.json",
+      "on_approval": "The membership is removed."
+    },
+    {
+      "key": "capstan.org_archive",
+      "plugin": "capstan",
+      "raised_by": "capstan/v1 POST /requests",
+      "requires": "capstan.org.archive",
+      "starts_as": "pending",
+      "payload": "schemas/requests/capstan.org_archive.json",
+      "on_approval": "The org is archived."
+    },
+    {
+      "key": "capstan.held_edit",
+      "plugin": "capstan",
+      "raised_by": null,
+      "note": "Raised by any save that would otherwise publish at once, on a site that holds edits for review.",
+      "requires": "the capability the edit itself needs",
+      "starts_as": "pending",
+      "payload": "schemas/requests/capstan.held_edit.json",
+      "on_approval": "The changes are applied."
+    },
+    {
+      "key": "helm.proposed_term",
+      "plugin": "helm",
+      "raised_by": "helm/v1 POST /taxonomies/{taxonomy}/proposals",
+      "requires": "helm.terms.propose",
+      "starts_as": "pending",
+      "payload": "schemas/requests/helm.proposed_term.json",
+      "on_approval": "The term is created and added to the listing."
+    },
+    {
+      "key": "helm.merge",
+      "plugin": "helm",
+      "raised_by": "capstan/v1 POST /requests/{id}/submit",
+      "note": "The wizard's draft is submitted as this type, in place of capstan.new_org, when the submitter confirms a duplicate match.",
+      "requires": "signed_in",
+      "starts_as": "pending",
+      "payload": "schemas/requests/helm.merge.json",
+      "on_approval": "No org is created. The requester becomes a member of the matched org, and its listing, locations and feeds change as chosen."
+    },
+    {
+      "key": "helm.listing_report",
+      "plugin": "helm",
+      "raised_by": "helm/v1 POST /listings/{id}/reports",
+      "note": "A visitor raises it, so the request has no requester. Several reports on one listing share one request.",
+      "requires": "anyone",
+      "starts_as": "pending",
+      "payload": "schemas/requests/helm.listing_report.json",
+      "on_approval": "Approving records that the admin acted on it. Rejecting dismisses the reports."
+    },
+    {
+      "key": "events.new_feed",
+      "plugin": "events",
+      "raised_by": "capstan-events/v1 POST /feeds",
+      "requires": "events.feed.manage",
+      "starts_as": "pending",
+      "payload": "schemas/requests/events.new_feed.json",
+      "on_approval": "The feed becomes active and makes its first pull."
+    },
+    {
+      "key": "events.feed_resume",
+      "plugin": "events",
+      "raised_by": "capstan-events/v1 POST /feeds/{id}/resume-requests",
+      "requires": "events.feed.manage",
+      "starts_as": "pending",
+      "payload": "schemas/requests/events.feed_resume.json",
+      "on_approval": "The feed is resumed."
+    }
+  ]
+}

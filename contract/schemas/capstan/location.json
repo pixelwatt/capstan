@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Location",
+  "description": "Every field of a location is public.",
+  "x-audience": "public",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "org": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "name": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-audience": "public"
+    },
+    "address_1": {
+      "type": "string",
+      "x-audience": "public"
+    },
+    "address_2": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-audience": "public"
+    },
+    "city": {
+      "type": "string",
+      "x-audience": "public"
+    },
+    "region": {
+      "type": "string",
+      "description": "The state or province",
+      "x-audience": "public"
+    },
+    "postal_code": {
+      "type": "string",
+      "x-audience": "public"
+    },
+    "country": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$",
+      "description": "A two-letter ISO 3166-1 code. When it is left out of a write, the server fills in the site's default country",
+      "x-audience": "public"
+    },
+    "latitude": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Filled only when the site's geocoding option stores coordinates",
+      "x-audience": "public"
+    },
+    "longitude": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "x-audience": "public"
+    },
+    "coordinates_source": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "census",
+        "mapbox",
+        "manual",
+        null
+      ],
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "phone": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-audience": "public"
+    },
+    "time_zone": {
+      "type": "string",
+      "description": "A named zone, such as America/Chicago (rule 12)",
+      "x-audience": "public"
+    },
+    "hours": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/opening_period"
+      },
+      "description": "Up to three periods a day. A closes earlier than opens means the next day, and 00:00 to 24:00 is all day",
+      "x-audience": "public"
+    },
+    "hours_note": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 200,
+      "x-audience": "public"
+    }
+  },
+  "required": [
+    "org",
+    "name",
+    "address_1",
+    "address_2",
+    "city",
+    "region",
+    "postal_code",
+    "country",
+    "latitude",
+    "longitude",
+    "coordinates_source",
+    "phone",
+    "time_zone",
+    "hours",
+    "hours_note"
+  ],
+  "$defs": {
+    "opening_period": {
+      "type": "object",
+      "properties": {
+        "day": {
+          "type": "string",
+          "enum": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat",
+            "sun"
+          ]
+        },
+        "opens": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$"
+        },
+        "closes": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$"
+        }
+      },
+      "required": [
+        "day",
+        "opens",
+        "closes"
+      ]
+    }
+  }
+}

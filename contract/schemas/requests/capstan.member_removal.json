@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "capstan.member_removal",
+  "description": "A member asks for another member to be removed.",
+  "type": "object",
+  "properties": {
+    "member": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "member",
+    "reason"
+  ]
+}

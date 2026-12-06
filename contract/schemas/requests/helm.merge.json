@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "helm.merge",
+  "description": "A wizard submission that matched a published listing. The mode is join when the matched org already has active members.",
+  "allOf": [
+    {
+      "$ref": "./capstan.new_org.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "listing": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "merge",
+        "join"
+      ]
+    },
+    "choices": {
+      "type": "object",
+      "properties": {
+        "details": {
+          "type": "string",
+          "enum": [
+            "merge",
+            "keep",
+            "replace"
+          ]
+        },
+        "categories": {
+          "type": "string",
+          "enum": [
+            "merge",
+            "keep",
+            "replace"
+          ]
+        },
+        "locations": {
+          "type": "string",
+          "enum": [
+            "merge",
+            "keep",
+            "replace"
+          ]
+        },
+        "feeds": {
+          "type": "string",
+          "enum": [
+            "merge",
+            "keep",
+            "replace"
+          ]
+        }
+      }
+    }
+  },
+  "required": [
+    "listing",
+    "mode",
+    "choices"
+  ]
+}

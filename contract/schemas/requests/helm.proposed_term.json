@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "helm.proposed_term",
+  "description": "A term that is not in the taxonomy yet.",
+  "type": "object",
+  "properties": {
+    "taxonomy": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "listing": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "name": {
+      "type": "string"
+    },
+    "parent": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    }
+  },
+  "required": [
+    "taxonomy",
+    "listing",
+    "name"
+  ]
+}

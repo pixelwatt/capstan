@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Upload",
+  "description": "An image, sent first and referred to by id afterwards (rule 13).",
+  "x-audience": "public",
+  "allOf": [
+    {
+      "$ref": "../common/record.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "org": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "mime_type": {
+      "type": "string",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "width": {
+      "type": "integer",
+      "description": "In pixels, after the image is scaled down",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "height": {
+      "type": "integer",
+      "readOnly": true,
+      "x-audience": "public"
+    },
+    "in_use": {
+      "type": "boolean",
+      "description": "False until a record refers to it",
+      "readOnly": true,
+      "x-audience": "member"
+    }
+  },
+  "required": [
+    "org",
+    "url",
+    "mime_type",
+    "width",
+    "height"
+  ]
+}

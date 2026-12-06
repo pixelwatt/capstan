@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Feed test result",
+  "description": "The answer of a connection test.",
+  "type": "object",
+  "properties": {
+    "ok": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "A short reason, when it fails"
+    }
+  },
+  "required": [
+    "ok",
+    "reason"
+  ]
+}
