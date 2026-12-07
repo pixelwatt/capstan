@@ -1,6 +1,6 @@
 # Capstan Core Spec
 
-> **Snapshot.** This is a copy of the living document [Capstan Core Spec](https://claude.ai/artifact/9EJwPCnbKKUgEPrUQ8KkQv) at revision 161, taken on 5 December 2026. The living document is the original. Never edit this file: when a spec changes, the copy is replaced as a whole (see docs/README.md).
+> **Snapshot.** This is a copy of the living document [Capstan Core Spec](https://claude.ai/artifact/9EJwPCnbKKUgEPrUQ8KkQv) at revision 173, taken on 6 December 2026. The living document is the original. Never edit this file: when a spec changes, the copy is replaced as a whole (see docs/README.md).
 
 Nov 15, 2026 · @Rob
 
@@ -95,7 +95,7 @@ These rules let the same addons run whether the data lives in WordPress or in th
 2. **REST is the dashboard's only interface.** The frontend dashboard and onboarding wizard read and write through versioned REST routes with published schemas. Nothing posts to `admin-post.php` or `admin-ajax.php`.
 3. **Stable IDs.** Every Capstan record has a UUID. URLs, REST payloads and addon references use the UUID, never a WordPress post, user or row ID.
 4. **Accounts are mapped.** Records point at a Capstan account, and in local mode each account maps to one WordPress user.
-5. **One event dispatcher.** Services emit domain events such as `org.approved` and `member.invited`. Notifications and the audit log subscribe to them, and webhooks can later.
+5. **One event dispatcher.** Services emit domain events such as `org.approved` and `member.invited`. Notifications and the audit log subscribe to them, and webhooks can later. An event is held until the change that caused it is saved, so nothing reacts to a change that was undone. The audit entry is written with the change, and the change fails if the entry cannot be written. Every other listener runs afterwards on its own: one that fails is logged, the rest still run, and the change stands (decision 67).
 6. **Portable data.** Structured values are stored as JSON, never serialized PHP. Timestamps are UTC.
 7. **Core never references an addon.** Addons reach Capstan only through the registration API below.
 
@@ -158,7 +158,7 @@ Capstan keeps its records in custom tables behind the service layer. The one exc
 | Account | UUID, contact, WordPress user, attribution preference, status | Status is unverified, active or locked. An account does not need an organization. Its name and email are held on its contact and kept in step with the WordPress user. |
 | Contact | UUID, email, first name, last name, account (optional), how it was created, created at, do not email (with who set it, when and why) | The base record for a person. Every account has one, and a contact may have no account. See Contacts. |
 | Contact and org link | Contact, org, how the link began, mailing consent (never asked, subscribed or unsubscribed), consent source, consent time | One per contact per org. Everything an org knows about a contact hangs from it. See Contacts. |
-| Organization | UUID, name, slug, logo, logo background color, website, primary phone, EIN, contact email and whether it is shown, status, parent org (unused in v1). Social media accounts are separate rows, described under Social media accounts | Status is pending, active, suspended, archived or deleted. An org can have no members (unclaimed) and no listing. |
+| Organization | UUID, name, slug, logo, logo background color, website, primary phone, EIN, contact email and whether it is shown, status, parent org (unused in v1). Social media accounts are separate rows, described under Social media accounts | Status is active, suspended, archived or deleted. An org exists only once its request is approved or an admin creates it (decision 65). An org can have no members (unclaimed) and no listing. |
 | Location | UUID, org, name, address line 1, address line 2, city, state or province, postal code, country, latitude, longitude, phone, time zone, hours note. Opening hours are stored as separate rows, described under Hours of operation | Belongs to the org. Latitude and longitude are filled only when a geocoding option that allows storage is selected, along with where the coordinates came from (see Geocoding modes). Country is a two-letter code that defaults to the site's default country. An org can have none, one or many. |
 | Membership | UUID, org, account, status, added by | Status is pending, active, suspended or removed. Access comes from the membership's role bindings. |
 | Ownership link | Object type, object UUID, org, primary flag | Ties addon content to one or more orgs. v1 writes one primary org per object. |
@@ -243,9 +243,9 @@ Organization users never see the WordPress login or admin, and nothing should te
 ### Signup
 
 1. The visitor enters an email address and a password, passes the captcha, and ticks an unchecked box accepting the site terms and privacy policy.
-2. Capstan creates the account as unverified with no organization access, signs the visitor in, and sends a verification email.
-3. Until the address is verified, every signed-in page shows a "Verify your account" screen. It offers a resend, limited to one per hour.
-4. Clicking the emailed link makes the account active and resumes whatever flow the visitor started.
+2. Capstan creates the account as unverified with no organization access and sends a verification email. It does not sign the visitor in, and it answers in the same way when the address already has an account (decision 69).
+3. The visitor then sees a "Verify your account" screen, which offers a resend, limited to one per hour. Until the address is verified, a person who signs in sees that screen on every signed-in page.
+4. Clicking the emailed link makes the account active, signs the person in and resumes whatever flow the visitor started.
 5. The first screen after verification asks for first name, last name and the attribution preference.
 
 There are no usernames. People sign in with their email address and password. WordPress still needs a login name for each user, so Capstan generates a random one that is never the email address and is never shown. A login name cannot be changed after it is created and an email address can, so the two are kept separate (decision 3).
@@ -263,7 +263,7 @@ There are no usernames. People sign in with their email address and password. Wo
 ### Security requirements
 
 - Login, signup, password reset and verification resend are rate limited by IP address and by account.
-- Login failures and password reset requests give the same response for known and unknown addresses.
+- Login failures and password reset requests give the same response for known and unknown addresses. Signup and the verification resend do too.
 - Verification, reset and invitation tokens are random, single-use, short-lived and stored hashed.
 - A link whose token is not used up at once, such as an invitation or a password reset, is swapped on arrival. Capstan checks the token, keeps it in a short-lived cookie that scripts cannot read, and redirects to the same page without it, as WordPress's own password reset does. The token then stays out of browser history, referrers and analytics (decision 62).
 - Changing an email address requires confirming the new address and notifies the old one.
@@ -343,7 +343,7 @@ The organization is the unit everything else hangs from. Listings, event feeds, 
 
 | Path | Who | Result |
 | --- | --- | --- |
-| Add my organization | A verified account, through the onboarding wizard | Org, membership and addon content are all pending under one request |
+| Add my organization | A verified account, through the onboarding wizard | The org, the membership and the addon content are all held in one request, and none of them exists until an admin approves it |
 | Created by an admin | A site admin in wp-admin, directly or while creating addon content such as a listing | Org is active with no members (unclaimed) |
 
 Addon content always needs an org. When an admin creates a listing, they pick an existing org or create one on the spot, so event feeds and later members have a home.
@@ -392,6 +392,16 @@ Each state has one rule, and every addon follows it (decision 49).
 - **Addons.** Capstan fires one event for each change: suspended, archived, restored, deleted and purged. Each addon registers what it does with its content. HELM unpublishes or removes the listing, and Capstan Events pauses or removes feeds and events.
 - **Notices.** The org's members are told when it is suspended, archived or scheduled for deletion, with the date the deletion becomes permanent.
 - An unclaimed org follows the same rules.
+
+**Who can read an org that is not active** (decision 66). It is hidden, and so is everything that belongs to it. Every page and route answers "not found" to a person who may not read it, and lists leave it out.
+
+| State | A visitor, or a signed-in person who is not a member | A member | A site admin |
+| --- | --- | --- | --- |
+| Active | Reads the public fields | Reads, and acts as their roles allow | Reads and acts |
+| Suspended | Not found | Reads, and changes nothing | Reads and acts |
+| Archived or deleted | Not found | Not found | Reads and acts |
+
+A public answer that said "suspended" would announce an unresolved report against a named organization.
 
 ### Collaborations
 
@@ -486,7 +496,7 @@ One queue holds every request that needs an admin, so admins work from a single 
 
 Addons register their own types. HELM adds proposed taxonomy terms and duplicate merges. The Events addon adds new event feeds and requests to resume an admin-paused feed.
 
-- A request is a proposal. Nothing it describes changes live data until an admin approves it.
+- A request is a proposal. Nothing it describes changes live data until an admin approves it. A new organization does not exist until then: approval creates it as active, makes the requester its first member and gives them the Org manager role (decision 65).
 - Approving runs the type's handler as one unit: everything in the request applies, or nothing does.
 - The requester can cancel a pending request.
 - An admin can attach a note to a decision. The requester sees it in the decision notification.
@@ -551,7 +561,7 @@ A callout block placed around the site leads here. A signed-out visitor starts a
 - Choosing one location shows the location fields once. Choosing several shows the same fields as a repeatable group. Both are stored the same way.
 - Editing a step from the review screen returns to the review screen, not through the remaining steps.
 - Progress is saved as a draft, so a person can leave and come back.
-- Submit creates one request. The org, the membership and all addon content stay pending until an admin approves, and the admins are notified.
+- Submit creates one request. The request holds the org, the membership and all addon content, and none of them exists until an admin approves. The admins are notified.
 - No step asks again for something an earlier step collected.
 - Hours are optional in the wizard and use the editor described under Hours of operation.
 
@@ -838,7 +848,7 @@ A planned addon will let a site change these values from the dashboard, without 
 Capstan's admin screens, and its addons', are drawn with Mood Ring, the admin interface library shared with Method and Backplane (decision 64). The Mood Ring spec holds its rules.
 
 - **Scheme.** Violet leads, and Lime and Rose support. Violet is the only one of the three on buttons, links and focus rings. Lime and Rose never mark a state.
-- **Status colors** are wp-admin's own red, amber, green and blue. Destructive actions use the red.
+- **Status colors** are Mood Ring's four: a red, an amber, a green and a blue with fixed values, the same on every WordPress version. Destructive actions use the red.
 - **Helpers.** Every screen is drawn through Mood Ring's PHP helpers. No screen writes Mood Ring's class names by hand.
 - **CMB2.** HELM's metaboxes are drawn by CMB2 and styled through Mood Ring's CMB2 adapter.
 - **Bundling.** Capstan bundles a copy pinned to a tagged version, in the way the contract is pinned, and its addons use Capstan's copy.
@@ -1164,3 +1174,8 @@ On 28 November 2026 you accepted every default in this table that was still unco
 | 62 | Analytics through Backplane | Backplane is optional, and each plugin registers its own set with it. A request whose address carries a token prints no tags. The dashboard is not measured unless a site switches that on. No personal data and no record id is sent, and Capstan's domain events are never passed to analytics. | Yes. You approved this on 3 December 2026, including the swap of an invitation's token for a cookie, and sending no event for an accepted invitation. The event names, the no-cache rule for token requests, the same swap for a password reset, and the test that looks for email addresses and UUIDs are my additions. | Analytics records whole addresses and cannot be erased from Capstan, and a member's page views would show which org they belong to. |
 | 63 | Frontend styles | Sass source, with a CSS custom property for every value a site might change. Block, element and modifier class names. Extra wrappers by a fixed rule. A default look that inherits from the theme, and block supports on public blocks. | Yes. You set the direction on 4 December 2026 and approved theme inheritance and block supports. The wrapper rule, stable names, the linter, logical properties, tokens declared as data and the email exemption are mine. | A custom property can be overridden by one printed style block, which is what a styles addon needs. Rules that a linter checks keep holding as the code grows. |
 | 64 | Admin interface | Capstan's admin screens are drawn with Mood Ring, a library shared with Method and Backplane, in its Violet scheme. Capstan bundles a pinned copy and its addons use it. | Yes. You approved Mood Ring, its name and the schemes on 5 December 2026. That Capstan's copy serves its addons is mine. | One look across the three toolsets, and one tested set of accessible form helpers in place of markup written for each screen. See the Mood Ring spec. |
+| 65 | When a new org exists | No org exists until its request is approved. Approval creates the org as active and makes the requester its first member. An org's status has no "pending". | Yes. You confirmed this on 6 December 2026. It follows decision 59, which already said that a new org does not exist until approval. | The contract said a request has no org until approval, and this spec said the org "stays pending". One of the two had to change. |
+| 66 | Who can read an org that is not active | Only its members and site admins read a suspended org, and only site admins read an archived or deleted one. Everyone else gets "not found". | Yes. You confirmed this on 6 December 2026. The rule is my recommendation. | A public "suspended" would announce an unresolved report against a named organization, and the org's details would stay readable while its listing is unpublished. |
+| 67 | When events are delivered | An event is held until the change that caused it is saved. The audit entry is written with the change. Every other listener runs afterwards on its own, and a failure in one is logged and stops nothing. | Yes. You confirmed this on 6 December 2026. The rule is my recommendation. | Approval applies everything or nothing. Without the hold, an approval that was undone could already have sent its "approved" email. |
+| 68 | Documents before sign-up, and the sign-in routes | Documents and acceptance records are built before sign-up. The shapes of the sign-in routes are written down and approved before sign-up is built, in a file in the capstan repository, outside the shared contract. | Yes. You confirmed this on 6 December 2026. Both are my recommendation. | Sign-up records which version of the terms a person accepted, so its shape depends on documents. Rule 17 of the contract keeps sign-in out of the shared contract. |
+| 69 | Whether signup signs the person in | No. Signup answers in the same way for a new address and for one that already has an account, and starts no session. The emailed link verifies the address and signs the person in. | Yes. You confirmed this on 6 December 2026, with the draft of the sign-in routes and its three error codes. The change is my recommendation. | If only a new address got a session, anyone could use signup to test whether an address has an account here. |

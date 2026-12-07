@@ -34,7 +34,8 @@ Each one gets a test.
 - [ ] Organization details asks for the name, which is required, and for the website, the primary phone, the EIN and the contact email with its switch to show it publicly, which are not.
 - [ ] The EIN is marked optional, with a line that says what it is used for and that it is not shown publicly.
 - [ ] The review screen shows every answer grouped by step, each with an Edit link.
-- [ ] Following the emailed link returns the visitor to the wizard where they left it.
+- [ ] After sign-up the wizard shows the check-your-email step with a resend, and needs no session for it.
+- [ ] Following the emailed link signs the person in and returns them to the wizard where they left it.
 - [ ] The wizard is a block.
 - [ ] Styles follow Frontend styles: Sass source, custom properties declared in a token file, and block, element and modifier class names. Stylelint passes.
 - [ ] Every screen passes an automated WCAG 2.2 AA check, and every control can be used with the keyboard alone.
@@ -45,7 +46,8 @@ Each one gets a test.
 
 ## Not in this brief
 
-- The read-first step, locations, the logo and its background color, social accounts and addon steps.
+- The read-first step, locations, social accounts and addon steps.
+- The logo and its background color. `POST /uploads` needs an org, and none exists before approval, so the contract has to change first.
 - The agreement checkbox on the review screen, which needs the documents brief.
 - The setting that says which page holds the wizard.
 - The dashboard shell and the status screens beyond the verify screen.

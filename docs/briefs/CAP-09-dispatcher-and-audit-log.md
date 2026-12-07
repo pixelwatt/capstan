@@ -7,12 +7,13 @@ label: model:opus
 
 ## Build
 
-`Dispatcher`, the one place services emit events, and the audit log that subscribes to it. Every event becomes an audit entry that says who, which org, which record and when.
+`Dispatcher`, the one place services emit events, and the audit log that subscribes to it. Every event becomes an audit entry that says who, which org, which record and when. Events wait until their change is saved.
 
 ## Read first
 
 - `docs/specs/capstan-core.md`, section "Architecture rules"
 - `docs/specs/capstan-core.md`, section "Data model"
+- `docs/specs/capstan-core.md`, section "Decisions to confirm"
 - `docs/specs/capstan-core.md`, section "Cross-cutting requirements"
 - `contract/registry/events.json`
 - `contract/schemas/common/event.json`
@@ -29,10 +30,9 @@ Each one gets a test.
 - [ ] Every event carries the caller that was current when it was emitted.
 - [ ] Every event writes one audit entry.
 - [ ] An audit entry never holds a secret, a token or a message body.
-
-## Settle before building
-
-- Nothing says what happens when a listener throws: whether the other listeners still run, and whether the change that emitted the event stands. Propose an answer in the pull request before building.
+- [ ] An event is held until the change that caused it is saved. A change that is undone releases no event.
+- [ ] The audit entry is written with the change. If it cannot be written, the change fails.
+- [ ] Every other listener runs after the change is saved. One that throws is logged with the event's id, the rest still run, and the change stands.
 
 ## Not in this brief
 

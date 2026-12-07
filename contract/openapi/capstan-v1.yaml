@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Capstan core
-  version: 0.1.0
+  version: 0.2.0
   license:
     name: MIT
     identifier: MIT
@@ -346,6 +346,7 @@ paths:
     get:
       operationId: get_orgs_id
       summary: The org's public fields. A member also gets the private ones
+      description: An org that is not active answers 404 to anyone who may not read it (rule 4).
       tags:
       - Organizations
       x-audience: public
@@ -422,6 +423,7 @@ paths:
     get:
       operationId: get_orgs
       summary: The caller's own orgs
+      description: The active and the suspended ones. An archived or deleted org is left out, except for a site admin (rule 4).
       tags:
       - Organizations
       x-audience: signed_in
@@ -481,6 +483,7 @@ paths:
     get:
       operationId: get_orgs_id_locations
       summary: The org's locations with their hours
+      description: An org that is not active answers 404 to anyone who may not read it (rule 4).
       tags:
       - Organizations
       x-audience: public

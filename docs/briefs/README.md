@@ -1,6 +1,6 @@
 # Briefs
 
-These thirteen briefs are one thin path through Capstan: a visitor signs up, verifies their email, adds an organization, and a site admin approves it. Everything else in the specs comes after, and is listed at the end without drafts.
+These fourteen briefs are one thin path through Capstan: a visitor signs up, verifies their email, adds an organization, and a site admin approves it. Everything else in the specs comes after, and is listed at the end without drafts.
 
 ## Order
 
@@ -11,7 +11,7 @@ These thirteen briefs are one thin path through Capstan: a visitor signs up, ver
 | [CAP-03 Callers, the REST layer and the three start routes](CAP-03-callers-and-rest-layer.md) | Fable | CAP-01 |
 | [CAP-04 Rate limiting](CAP-04-rate-limiting.md) | Fable | CAP-03 |
 | [CAP-05 Accounts and contacts](CAP-05-accounts-and-contacts.md) | Opus | CAP-03 |
-| [CAP-06 Sign-up, email verification and sign-in](CAP-06-sign-up-and-sign-in.md) | Fable | CAP-04, CAP-05 |
+| [CAP-06 Sign-up, email verification and sign-in](CAP-06-sign-up-and-sign-in.md) | Fable | CAP-04, CAP-05, CAP-14 |
 | [CAP-07 Organizations, memberships and role bindings: storage](CAP-07-orgs-memberships-bindings-storage.md) | Opus | CAP-01 |
 | [CAP-08 The permission check, capabilities and roles](CAP-08-permission-check.md) | Fable | CAP-05, CAP-07 |
 | [CAP-09 The event dispatcher and the audit log](CAP-09-dispatcher-and-audit-log.md) | Opus | CAP-01 |
@@ -19,6 +19,7 @@ These thirteen briefs are one thin path through Capstan: a visitor signs up, ver
 | [CAP-11 Requests: the approval queue and the new organization request](CAP-11-requests-and-new-org.md) | Fable | CAP-10 |
 | [CAP-12 The frontend toolchain and the wizard's first steps](CAP-12-frontend-toolchain-and-wizard.md) | Opus | CAP-06, CAP-11 |
 | [CAP-13 The Approvals screen in wp-admin](CAP-13-approvals-screen.md) | Opus | CAP-11, Mood Ring 0.1.0 |
+| [CAP-14 Documents and acceptance records](CAP-14-documents-and-acceptance.md) | Opus | CAP-05, CAP-08 |
 
 ```mermaid
 flowchart LR
@@ -35,6 +36,7 @@ flowchart LR
   CAP11["CAP-11<br>Requests"]
   CAP12["CAP-12<br>The frontend toolchain and the wizard's first steps"]
   CAP13["CAP-13<br>The Approvals screen in wp-admin"]
+  CAP14["CAP-14<br>Documents and acceptance records"]
   MoodRing010(["Mood Ring 0.1.0"])
   CAP01 --> CAP02
   CAP01 --> CAP03
@@ -42,6 +44,7 @@ flowchart LR
   CAP03 --> CAP05
   CAP04 --> CAP06
   CAP05 --> CAP06
+  CAP14 --> CAP06
   CAP01 --> CAP07
   CAP05 --> CAP08
   CAP07 --> CAP08
@@ -53,6 +56,8 @@ flowchart LR
   CAP11 --> CAP12
   CAP11 --> CAP13
   MoodRing010 --> CAP13
+  CAP05 --> CAP14
+  CAP08 --> CAP14
 ```
 
 An arrow runs from a brief to one that needs it. Briefs with no arrow between them can run at the same time.
@@ -77,8 +82,11 @@ This loop has not been run. Try it on one file first.
 
 ## Notes
 
+- A brief's number is its name, not its place in line. CAP-14 was added after the others and runs before CAP-06. The table and the graph give the order.
+- The contract is pinned at 0.2.0, which CAP-07, CAP-10 and CAP-11 assume.
+- `openapi/auth-v1.yaml` was approved on 6 December 2026. CAP-06 builds exactly what it says.
 - No brief waits on CAP-02 to be built, but the tests for every later brief run in the harness it adds. Merge it before the tests for CAP-03 are written.
-- The path leaves four things out on purpose, and each brief says so. Sign-up does not yet record which version of the terms was accepted, and does not stay closed until the terms and privacy policy are published. The verification email goes out through one stand-in function, because the mail layer comes later. Nobody is told about a new request or its decision until notifications exist. Turnstile is the only captcha provider at first, though the spec wants Google reCAPTCHA at launch as well.
+- The path leaves three things out on purpose, and each brief says so. The verification email goes out through one stand-in function, because the mail layer comes later. Nobody is told about a new request or its decision until notifications exist. Turnstile is the only captcha provider at first, though the spec wants Google reCAPTCHA at launch as well.
 - Six briefs carry `model:fable`: CAP-01, 03, 04, 06, 08 and 11. Each is on the list in `AGENTS.md`: upgrade steps, the caller and the session, sign-in and tokens, the permission check, or work where a half-applied change loses data.
 
 ## After these, not drafted yet

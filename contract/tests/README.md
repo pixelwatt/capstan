@@ -7,6 +7,7 @@ One suite checks every implementation of the contract over HTTP. It never reache
 ```sh
 CAPSTAN_DISCOVERY_URL=https://example.test/wp-json/capstan/v1/discovery \
 CAPSTAN_SAMPLE_ORG=<the id of an active org anyone may read> \
+CAPSTAN_HIDDEN_ORG=<the id of a suspended, archived or deleted org> \
 npm test
 ```
 
@@ -24,6 +25,7 @@ This is the scaffold and the first tests. They need no signed-in caller.
 | `rules/paging.test.ts` | Rule 10, on a public list |
 | `rules/errors.test.ts` | Rules 4 and 11, for 401 and 404 |
 | `rules/public-fields.test.ts` | Rule 14, on an org and its locations |
+| `rules/hidden-orgs.test.ts` | Rule 4, for an org that is not active, as nobody signed in |
 
 ## What is still to write
 

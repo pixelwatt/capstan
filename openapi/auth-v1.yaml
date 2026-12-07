@@ -1,0 +1,251 @@
+# STATUS: APPROVED on 6 December 2026.
+#
+# The sign-in routes Capstan serves in local mode. Rule 17 of the contract keeps them out of
+# the shared contract, because in remote mode the external system's own pages do this work.
+# They follow every other rule in contract/RULES.md. A change to this file needs the same
+# approval the first version had.
+#
+# DECIDED WITH THIS FILE
+#
+# 1. Sign-up does not sign the visitor in (Capstan core spec, decision 69). It answers the same
+#    way for a new address and for one that already has an account, and starts no session. The
+#    emailed link verifies the address and starts the session. If only a new address got a
+#    session, anyone could use sign-up to test whether an address has an account.
+#
+# 2. Three error codes beyond the six in docs/design-notes.md: sign_in_failed,
+#    use_wordpress_login and signup_closed.
+#
+# NOT WRITTEN YET
+#
+# Password reset, email change, two-step sign-in, and joining this site as a person who
+# already has a user on the same multisite network. Sign-in leaves room for the second step.
+
+openapi: 3.1.0
+info:
+  title: Capstan sign-in routes, local mode
+  version: 0.1.0
+  license:
+    name: GPL-2.0-or-later
+    identifier: GPL-2.0-or-later
+  description: Sign-up, email verification, sign-in and sign-out, as WordPress serves them in local mode. Not part of the shared contract (rule 17).
+servers:
+- url: /wp-json/capstan/v1
+tags:
+- name: Sign-in
+  description: Local mode only
+security:
+- session: []
+paths:
+  /auth/signup:
+    post:
+      operationId: post_auth_signup
+      summary: Ask for an account
+      description: >-
+        Creates an unverified account with no organization access and sends a verification
+        email. For an address that already has a user, on this site or on the same multisite
+        network, it creates nothing and sends an email that asks the person to sign in. The
+        answer is the same in both cases, and no session starts. A new account gets an
+        acceptance record for each document, with the context signup. Limited by address and
+        by the email address written to.
+      tags:
+      - Sign-in
+      x-audience: public
+      x-who: Anyone
+      x-form: signup
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - password
+              - accepted
+              - form_token
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 12
+                  description: At least 12 characters, with no other rule
+                accepted:
+                  type: array
+                  description: The ids of the versions of the site terms and the privacy policy that the form showed. Refused unless they are the current published versions
+                  items:
+                    type: string
+                    format: uuid
+                  minItems: 2
+                form_token:
+                  type: string
+                  description: From POST /form-tokens with form set to signup. The captcha is checked there
+      responses:
+        '202':
+          description: The same answer whether or not an account was created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Next'
+        default:
+          $ref: '#/components/responses/Error'
+  /auth/verify:
+    post:
+      operationId: post_auth_verify
+      summary: Verify an email address with the emailed token
+      description: >-
+        Makes the account active and starts a session for it. A token is random, single-use,
+        short-lived and stored hashed. An unknown, used or expired token gets one answer:
+        400 with the code invalid.
+      tags:
+      - Sign-in
+      x-audience: public
+      x-who: Anyone, with the emailed token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - token
+              properties:
+                token:
+                  type: string
+      responses:
+        '200':
+          description: Verified, and signed in
+          content:
+            application/json:
+              schema:
+                $ref: ../contract/schemas/capstan/session.json
+        default:
+          $ref: '#/components/responses/Error'
+  /auth/verification-emails:
+    post:
+      operationId: post_auth_verification_emails
+      summary: Send the verification email again
+      description: >-
+        One an hour for each address. A signed-in caller whose account is unverified sends no
+        body. Anyone else sends the address and a form token, and gets the same answer whether
+        or not the address has an unverified account. A refused request gets 429 and the time
+        to wait.
+      tags:
+      - Sign-in
+      x-audience: public
+      x-who: Anyone
+      x-form: verification
+      security:
+      - session: []
+      - {}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                form_token:
+                  type: string
+                  description: From POST /form-tokens with form set to verification
+      responses:
+        '202':
+          description: The same answer in every case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Next'
+        default:
+          $ref: '#/components/responses/Error'
+  /auth/session:
+    post:
+      operationId: post_auth_session
+      summary: Sign in
+      description: >-
+        A wrong password and an unknown address get the same answer: 401 with the code
+        sign_in_failed. An unverified or locked account can sign in, and then sees only its
+        own status screen. An account that can reach wp-admin is refused once its password
+        is right, with 403 and the code use_wordpress_login, and no session starts. Limited by
+        address and by account.
+      tags:
+      - Sign-in
+      x-audience: public
+      x-who: Anyone
+      x-form: signin
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - password
+              - form_token
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                form_token:
+                  type: string
+                  description: From POST /form-tokens with form set to signin
+      responses:
+        '200':
+          description: Signed in. When two-step sign-in is built, a 202 answer will ask for the second step instead
+          content:
+            application/json:
+              schema:
+                $ref: ../contract/schemas/capstan/session.json
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: delete_auth_session
+      summary: Sign out
+      tags:
+      - Sign-in
+      x-audience: signed_in
+      x-who: Signed in
+      responses:
+        '204':
+          description: Signed out
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: wordpress_logged_in
+      description: The WordPress site's own session, as for every capstan/v1 route in local mode (rule 3)
+  schemas:
+    Next:
+      type: object
+      required:
+      - next
+      properties:
+        next:
+          type: string
+          enum:
+          - verify_email
+          description: What the person does now
+  responses:
+    Error:
+      description: >-
+        Any error, in the contract's one shape (rule 11). Beyond the usual codes, these routes
+        use sign_in_failed (401), use_wordpress_login (403) and signup_closed (403, while the
+        site terms or the privacy policy has no published version). A rejected field is named
+        in fields: a password that is too short, an accepted list that is not current, a form
+        token that is missing or expired.
+      content:
+        application/json:
+          schema:
+            $ref: ../contract/schemas/common/error.json

@@ -25,7 +25,7 @@ The tables and the storage classes for organizations, memberships, roles and rol
 
 Each one gets a test.
 
-- [ ] An org's status is one of pending, active, suspended, archived or deleted.
+- [ ] An org's status is one of active, suspended, archived or deleted. There is no pending org: a proposed org is a request.
 - [ ] A membership's status is one of pending, active, suspended or removed.
 - [ ] A role binding belongs to a membership and is scoped to an org or to one record, with an optional expiry.
 - [ ] Structured values are stored as JSON, never as serialized PHP, and times are stored in UTC.

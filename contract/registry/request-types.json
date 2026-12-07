@@ -8,7 +8,7 @@
       "requires": "signed_in",
       "starts_as": "draft",
       "payload": "schemas/requests/capstan.new_org.json",
-      "on_approval": "The org and the requester's membership become active, and each addon acts on its part."
+      "on_approval": "The org is created as active, the requester becomes its first member with the org manager role, and each addon acts on its part. Until then no org exists."
     },
     {
       "key": "capstan.claim",

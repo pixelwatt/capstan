@@ -2,7 +2,17 @@
 
 Every change to the contract is recorded here. Within v1, changes only add (rule 16).
 
-## 0.1.0 (unreleased)
+## 0.2.0 (unreleased)
+
+Two decisions of 6 December 2026, made before any server or client implements the contract.
+
+- **An org does not exist until its request is approved.** `pending` is removed from an org's `status`. A proposed org is a `capstan.new_org` request, whose `org` stays null until approval. The registry now says that approval creates the org. This is a removal, which rule 16 forbids once the contract is in use. Nothing uses it yet.
+- **An org that is not active is hidden.** Rule 4 gains a table of who may read a suspended, archived or deleted org. `GET /orgs`, `GET /orgs/{id}` and `GET /orgs/{id}/locations` refer to it.
+- `tests/rules/hidden-orgs.test.ts` checks the second decision as nobody signed in, when `CAPSTAN_HIDDEN_ORG` is set.
+
+Known gap, not changed here: `POST /uploads` needs an org, so a logo cannot be uploaded in the wizard before the org exists.
+
+## 0.1.0 (4 December 2026)
 
 The first draft, written from the Capstan Contract document as agreed on 3 December 2026.
 

@@ -22,12 +22,12 @@
     "status": {
       "type": "string",
       "enum": [
-        "pending",
         "active",
         "suspended",
         "archived",
         "deleted"
       ],
+      "description": "An org exists only once its request is approved or an admin creates it, so there is no pending status. A proposed org is a capstan.new_org request. Rule 4 says who may read an org that is not active",
       "readOnly": true,
       "x-audience": "public"
     },

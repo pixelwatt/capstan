@@ -25,7 +25,7 @@ final class Organization {
 	 * @param int                                                            $version              Rises on each change. An update sends the version it started from (rule 7).
 	 * @param string                                                         $name                 The name.
 	 * @param string                                                         $slug                 The slug.
-	 * @param 'pending'|'active'|'suspended'|'archived'|'deleted'            $status               The status.
+	 * @param 'active'|'suspended'|'archived'|'deleted'                      $status               An org exists only once its request is approved or an admin creates it, so there is no pending status. A proposed org is a capstan.new_org request. Rule 4 says who may read an org that is not active.
 	 * @param bool                                                           $claimed              False when the org has no active members.
 	 * @param bool                                                           $primary              True for the site's primary org.
 	 * @param list<array{platform: string, url: string, label: string|null}> $social_accounts      In display order.

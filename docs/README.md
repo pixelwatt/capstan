@@ -5,7 +5,8 @@
 | Path | What it is |
 | --- | --- |
 | [`specs/`](specs/) | Snapshots of the three specs: [Capstan core](specs/capstan-core.md), [HELM](specs/helm.md) and [Capstan Events](specs/capstan-events.md) |
-| [`briefs/`](briefs/README.md) | Drafts of the first thirteen briefs, in the order they run |
+| [`briefs/`](briefs/README.md) | Drafts of the first fourteen briefs, with the order they run in |
+| [`../openapi/auth-v1.yaml`](../openapi/auth-v1.yaml) | The sign-in routes of local mode, which the shared contract leaves out. Approved on 6 December 2026 |
 | [`design-notes.md`](design-notes.md) | Choices the scaffold made that the specs do not make |
 | [`misses.md`](misses.md) | The log of defects that got past the session that wrote them |
 | `../contract/` | The pinned contract |

@@ -17,6 +17,8 @@ The specs and the contract decide what the plugins do. Turning them into PHP int
 11. **API version.** `CAPSTAN_API_VERSION` is the string `'1'`, and each addon defines the lowest version it needs. The comparison and the admin notice are not built.
 12. **Entry points.** The interfaces `Capstan`, `Helm` and `CapstanEvents` describe what `capstan()`, `helm()` and `capstan_events()` return. The functions themselves are not defined yet.
 13. **Coding standard exceptions.** Short array syntax is allowed. Files are named after their class, for PSR-4, so the WordPress file-name rule is off. A record's fields keep the contract's names even where one is a reserved word.
+14. **Sign-in routes.** Rule 17 keeps sign-up and sign-in out of the shared contract, so their shapes live in `openapi/auth-v1.yaml` in this repository (decision 68). It was approved on 6 December 2026, with the rule that sign-up starts no session (decision 69). It adds three error codes to the six in note 4: `sign_in_failed`, `use_wordpress_login` and `signup_closed`. `bin/check-contract.mjs` does not read it yet.
+15. **A logo before the org exists.** `POST /uploads` needs an org, and a new org does not exist until its request is approved (decision 65). The wizard's logo step has no route it can use. Not decided: the likely answer is to hold the upload against the draft request, as decision 59 does for keys.
 
 ## Not checked when the scaffold was made
 

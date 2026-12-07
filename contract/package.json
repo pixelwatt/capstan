@@ -1,6 +1,6 @@
 {
   "name": "capstan-contract",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "The contract between Capstan's WordPress plugins, the hosted system and their clients: routes, records, capabilities, request types and events.",
   "license": "MIT",

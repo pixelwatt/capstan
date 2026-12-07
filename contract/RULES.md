@@ -18,6 +18,14 @@ A request comes from nobody or from one account. How the account proved itself i
 
 The server decides every request with the one permission check. It answers 401 when sign-in is needed, 403 when the account is not allowed, and 404 where "forbidden" would reveal that a hidden record exists.
 
+An org that is not active is hidden, and so is everything that belongs to it. Each route about the org or its content answers 404 to a caller who may not read it, and leaves it out of lists.
+
+| Org status | Nobody signed in, or not a member | A member | A site admin |
+| --- | --- | --- | --- |
+| Active | Reads the public fields | Reads, and acts as their roles allow | Reads and acts |
+| Suspended | 404 | Reads, and changes nothing | Reads and acts |
+| Archived or deleted | 404 | 404 | Reads and acts |
+
 ## 5. What the caller may do
 
 Every record returned to a signed-in caller carries a `can` object that lists the actions that caller may take on it. `GET /me` lists the caller's orgs with their roles and capabilities. Clients use these only to choose what to show.

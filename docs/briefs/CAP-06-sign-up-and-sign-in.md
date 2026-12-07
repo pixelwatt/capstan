@@ -7,7 +7,7 @@ label: model:fable
 
 ## Build
 
-The local-mode routes under `capstan/v1/auth` for signing up, verifying an email address, asking for the verification email again, signing in and signing out. With them come the captcha interface, with Cloudflare Turnstile as its first provider, and the password rule.
+The five local-mode routes in `openapi/auth-v1.yaml`: sign up, verify an email address, send the verification email again, sign in and sign out. With them come the captcha interface, with Cloudflare Turnstile as its first provider, the password rule, and the acceptance records that sign-up writes.
 
 ## Read first
 
@@ -18,6 +18,9 @@ The local-mode routes under `capstan/v1/auth` for signing up, verifying an email
 - `docs/specs/capstan-core.md`, section "Shared user accounts"
 - `docs/specs/capstan-core.md`, section "Cached pages"
 - `docs/specs/capstan-core.md`, section "Cross-cutting requirements"
+- `docs/specs/capstan-core.md`, section "Acceptance points"
+- `docs/specs/capstan-core.md`, section "Acceptance rules"
+- `openapi/auth-v1.yaml`
 - `contract/RULES.md`
 - `contract/schemas/capstan/discovery.json`
 
@@ -25,9 +28,15 @@ The local-mode routes under `capstan/v1/auth` for signing up, verifying an email
 
 Each one gets a test.
 
-- [ ] Signing up creates an unverified account with no organization access, signs the visitor in and sends a verification email.
+- [ ] Each route takes and answers what `openapi/auth-v1.yaml` says, and a test checks every answer against that file.
+- [ ] Signing up creates an unverified account with no organization access and sends a verification email. It starts no session.
+- [ ] Sign-up and the resend answer in the same way for a new address and for one that already has an account.
+- [ ] For a new account, sign-up writes an acceptance record for the site terms and for the privacy policy, with the version shown and the context signup.
+- [ ] Sign-up is refused unless the versions sent are the current published ones, and stays closed while either document has no published version.
 - [ ] An unverified account is refused everything except its own status and the resend.
-- [ ] Following the emailed link makes the account active.
+- [ ] Following the emailed link makes the account active and starts its session.
+- [ ] The resend works for a signed-in account that is unverified, and for anyone who sends the address with a form token.
+- [ ] A failed sign-in answers 401 with `sign_in_failed`. An account that can reach wp-admin answers 403 with `use_wordpress_login` once its password is right, and no session starts. Sign-up answers 403 with `signup_closed` while a document is unpublished.
 - [ ] A verification token is random, single-use, short-lived and stored hashed.
 - [ ] The resend is limited to one an hour. Sign-up, sign-in and the resend are limited by address and by account.
 - [ ] A failed sign-in gives the same answer for a known and an unknown address.
@@ -39,13 +48,12 @@ Each one gets a test.
 
 ## Settle before building
 
-- Rule 17 of the contract puts these routes under `capstan/v1/auth` and leaves their shapes open. Propose each route's request and answer in the pull request, and wait for a person to approve them before building.
 - The mail layer is not built. Send the verification email through one function that the mail brief later replaces, and say so in the pull request.
 
 ## Not in this brief
 
-- Recording which version of the site terms and privacy policy was accepted, and keeping sign-up closed until both are published. Both need the documents brief, and sign-up is not finished until it lands.
 - Password reset, email change and two-step sign-in.
+- Joining this site as a person who already has a user on the same network.
 - The breached-password check.
 - Google reCAPTCHA, which the spec also wants at launch.
 - The pages themselves. The wizard's screens are in CAP-12.
@@ -54,3 +62,4 @@ Each one gets a test.
 
 - CAP-04
 - CAP-05
+- CAP-14
