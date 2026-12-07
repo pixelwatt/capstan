@@ -22,9 +22,4 @@ The specs and the contract decide what the plugins do. Turning them into PHP int
 
 ## Not checked when the scaffold was made
 
-The workspace that made the scaffold could not reach Packagist and had no Docker. These ran: PHP syntax on every file, WordPress Coding Standards and PHPCompatibilityWP through PHPCS, PHPStan at level 8, both contract checks, and the unit tests through a stand-in for PHPUnit. These did not, and their first real run is in CI or on a developer's machine:
-
-- `composer install`, and so the exact versions in `composer.json`. There is no `composer.lock` yet. Run `composer install` once and commit the lock file.
-- PHPUnit itself, and PHPStan's WordPress extension.
-- `wp-env`, and so `.wp-env.json` and whether the four plugins activate.
-- The CI workflow.
+The workspace that made the scaffold could not reach Packagist and had no Docker, so four things had never run: `composer install`, PHPUnit with PHPStan's WordPress extension, `wp-env`, and the CI workflow. All four first ran on 6 December 2026. `composer check` passed on a developer's machine, and `composer.lock` is committed. The CI workflow passed on `main` with every job, on every PHP version from 8.1 to 8.6, including the two jobs that start WordPress and activate the four plugins.

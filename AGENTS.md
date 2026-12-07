@@ -111,6 +111,7 @@ Each of these comes from the Architecture rules, Permissions or Multisite sectio
 
 - One brief is one issue, one branch (`brief/<issue number>-<short-name>`) and one pull request.
 - Keep to the brief. If you find something else that is wrong, open an issue for it.
+- **A new CI job goes in the `needs` list of the `CI passed` job.** The branch ruleset requires only that one check, so a job that is not in the list can fail without blocking a merge.
 - Each issue carries a label that says which model does it: `model:fable`, `model:opus` or `model:sonnet`.
 
 | Tier | Work |

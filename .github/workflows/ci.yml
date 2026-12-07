@@ -107,3 +107,24 @@ jobs:
             echo "::error::WordPress logged errors while the plugins loaded"
             exit 1
           fi
+
+  passed:
+    # The one check the branch ruleset requires, so that the ruleset never lists job names.
+    # It runs even when a job above fails or is cancelled: GitHub counts a skipped check as
+    # passed. Add every new job to `needs`, or the ruleset will not wait for it.
+    name: CI passed
+    if: always()
+    needs: [contract, static, unit, wordpress]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job above succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "::error::A job did not succeed: $result"
+              exit 1
+            fi
+          done

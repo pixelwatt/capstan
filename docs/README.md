@@ -71,14 +71,18 @@ Sessions that run in the cloud have no Docker, so they cannot start WordPress. T
 | Coding standards and static analysis | `composer lint` and `composer analyse` on PHP 8.1 |
 | Unit tests | `composer test` on every PHP version from 8.1 to 8.6 |
 | WordPress | Starts WordPress with the four plugins and checks that they activate, on the oldest supported pair (PHP 8.1, WordPress 7.0) and the newest |
+| CI passed | Passes only when every job above succeeded. A new job must be added to its `needs` list |
 
-## Branch protection
+## Branch rules
 
-Set these on `main` in the repository's settings:
+Set one ruleset on the default branch, in the repository's settings under Rules. A ruleset, not a classic branch protection rule: a classic rule leaves admins unrestricted by default.
 
-- Require a pull request before merging, with one approval and review from code owners.
-- Require the CI jobs above to pass.
-- Do not allow force pushes or deletions.
+- Bypass list: empty, so that the rules bind the maintainer and any session that uses the maintainer's credentials.
+- Restrict deletions, and block force pushes.
+- Require a pull request before merging, with no required approvals. GitHub does not let an author approve their own pull request, and the sessions open pull requests under the maintainer's account. Raise it to one approval when another account opens them. `CODEOWNERS` still requests the review.
+- Require one status check: `CI passed`. That job passes only when every other job succeeded, so the ruleset never has to list job names.
+
+With the ruleset active, nobody pushes to `main` directly. Use a branch and a pull request, or switch the ruleset to Disabled for the push and back again.
 
 ## What the scaffold does not have yet
 
