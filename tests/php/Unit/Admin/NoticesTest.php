@@ -193,6 +193,8 @@ final class NoticesTest extends TestCase {
 
 	/**
 	 * Decision 72: the notice stays while another request is upgrading the site, until the step succeeds.
+	 * Settled by Rob on 8 December 2026, after round three (issue 1): when a failure is remembered,
+	 * the failure notice is the only one, and decision 79's updating notice does not show beside it.
 	 */
 	public function test_the_failure_notice_stays_while_another_request_upgrades(): void {
 		$failures = new MemoryFailureStore( new Failure( 2, self::T0 - 3600 ) );
@@ -201,10 +203,9 @@ final class NoticesTest extends TestCase {
 
 		$this->assertSame( Outcome::BUSY, $busy->state );
 		$notices = $this->shown( $busy );
-		$errors  = array_values( array_filter( $notices, static fn( array $notice ): bool => 'error' === ( $notice['args']['type'] ?? null ) ) );
-		$this->assertCount( 1, $errors, 'The failure notice is shown.' );
-		$this->assertStringContainsString( '2', $errors[0]['message'], 'It names the step that did not finish.' );
-		// Whether decision 79's updating notice also shows beside it is not settled: see pull request 15.
+		$this->assertCount( 1, $notices, 'Only the failure notice shows: the updating notice does not show beside it.' );
+		$this->assertSame( 'error', $notices[0]['args']['type'] ?? null );
+		$this->assertSame( $this->failed_notice(), $notices[0]['message'], 'It is the notice for step 2, which did not finish.' );
 	}
 
 	/**
