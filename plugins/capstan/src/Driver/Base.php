@@ -11,7 +11,6 @@ namespace Capstan\Driver;
 
 use Capstan\Contracts\Access;
 use Capstan\Contracts\Callers;
-use Capstan\Contracts\Capstan;
 use Capstan\Contracts\Dispatcher;
 use Capstan\Contracts\Registration\Registry;
 use Capstan\Contracts\Services;
@@ -21,8 +20,11 @@ use Capstan\Contracts\Services;
  *
  * A driver overrides a method when it builds that service. Until then the method raises NotBuilt,
  * so a service that does not exist cannot hand back an object, an empty list or a null.
+ *
+ * A driver does not check that the site's schema is current. Guarded does, in front of every
+ * driver, so a service built here cannot leave the check out.
  */
-abstract class Base implements Capstan {
+abstract class Base implements Driver {
 
 	/**
 	 * Constructor.

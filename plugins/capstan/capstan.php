@@ -21,7 +21,10 @@ define( 'CAPSTAN_VERSION', '0.1.0' );
 define( 'CAPSTAN_PLUGIN_FILE', __FILE__ );
 
 /*
- * The API version addons compare against. It rises only when the registration API changes in a way that breaks an addon.
+ * The API version, which an addon's minimum is compared against (decision 70). It is a whole number
+ * and only ever means a minimum, so an addon that asks for 1 runs on 2. It rises by one each time the
+ * registration API or a service gains something an addon can depend on. A change that would break
+ * addons is a new major version of Capstan, and this check does not cover it.
  */
 define( 'CAPSTAN_API_VERSION', '1' );
 
@@ -44,13 +47,16 @@ spl_autoload_register(
 /**
  * The entry point to Capstan's services.
  *
- * Addons, dashboard sections and admin screens reach Capstan only through this.
+ * Addons, dashboard sections and admin screens reach Capstan only through this. Every service refuses
+ * until Capstan has checked, when plugins have loaded, that the site's schema is current. The registry
+ * answers at any time.
  */
 function capstan(): Capstan\Contracts\Capstan {
 	return Capstan\Plugin::instance()->capstan();
 }
 
 /*
- * On each site's own requests: run the upgrade steps the site is missing, then let addons announce themselves.
+ * On each site's own requests: run the upgrade steps the site is missing, where its data is kept in
+ * its own database, then let addons announce themselves.
  */
 add_action( 'plugins_loaded', array( Capstan\Plugin::instance(), 'boot' ) );

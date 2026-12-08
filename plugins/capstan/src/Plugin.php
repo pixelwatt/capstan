@@ -12,13 +12,18 @@ namespace Capstan;
 use Capstan\Admin\Notices;
 use Capstan\Contracts\Capstan;
 use Capstan\Driver\Chooser;
+use Capstan\Driver\Driver;
+use Capstan\Driver\Guarded;
 use Capstan\Registration\AddonList;
 use Capstan\Registration\Registrations;
 use Capstan\Storage\Tables;
+use Capstan\Upgrade\OptionFailureStore;
 use Capstan\Upgrade\OptionLock;
 use Capstan\Upgrade\OptionVersionStore;
 use Capstan\Upgrade\Outcome;
+use Capstan\Upgrade\Schema;
 use Capstan\Upgrade\Steps;
+use Capstan\Upgrade\SystemClock;
 use Capstan\Upgrade\Upgrader;
 
 /**
@@ -44,6 +49,20 @@ final class Plugin {
 	private Registrations $registry;
 
 	/**
+	 * What this request knows about the site's schema. It knows nothing until boot() has run the upgrader.
+	 *
+	 * @var Schema
+	 */
+	private Schema $schema;
+
+	/**
+	 * The driver, once it is chosen. Only boot() and the guard in front of it are handed it.
+	 *
+	 * @var Driver|null
+	 */
+	private ?Driver $driver = null;
+
+	/**
 	 * The entry point to the services, once the driver is chosen.
 	 *
 	 * @var Capstan|null
@@ -62,6 +81,7 @@ final class Plugin {
 	 */
 	private function __construct() {
 		$this->registry = new Registrations();
+		$this->schema   = new Schema();
 	}
 
 	/**
@@ -79,10 +99,13 @@ final class Plugin {
 	 *
 	 * The driver is chosen the first time this is asked for and stays the same for the rest of the
 	 * request, so a change to the mode cannot leave half a request on each driver.
+	 *
+	 * What comes back is the driver behind a guard. However early this is called, each service asks
+	 * the guard on every call, and the guard refuses until boot() has found the schema current.
 	 */
 	public function capstan(): Capstan {
 		if ( null === $this->capstan ) {
-			$this->capstan = Chooser::choose( $this->registry );
+			$this->capstan = new Guarded( $this->driver(), $this->schema );
 		}
 		return $this->capstan;
 	}
@@ -98,12 +121,26 @@ final class Plugin {
 		}
 		$this->booted = true;
 
-		// Choose the driver now, on the site that loaded, if nothing has asked for it yet.
-		$this->capstan();
-
-		$upgrader = new Upgrader( Steps::all(), new OptionVersionStore(), new OptionLock(), new Tables( $wpdb->prefix ) );
-		$upgrade  = $upgrader->run();
-		$this->report( $upgrade );
+		/*
+		 * Upgrade steps run only where the driver keeps Capstan's data in this site's database
+		 * (decision 75). Elsewhere there is no step, no lock, no stored version touched and no notice.
+		 * The driver is asked, and the data mode is not read here.
+		 */
+		$upgrade = null;
+		if ( $this->driver()->uses_site_database() ) {
+			$clock    = new SystemClock();
+			$upgrader = new Upgrader(
+				Steps::all(),
+				new OptionVersionStore(),
+				new OptionLock( $clock ),
+				new OptionFailureStore(),
+				new Tables( $wpdb->prefix ),
+				$clock
+			);
+			$upgrade  = $upgrader->run();
+			$this->schema->settle( $upgrade );
+			$this->report( $upgrade );
+		}
 
 		$addons = new AddonList( CAPSTAN_API_VERSION, $this->registry );
 
@@ -111,8 +148,9 @@ final class Plugin {
 		 * Fires once, on plugins_loaded, for each addon to announce itself.
 		 *
 		 * Add the listener when the addon's plugin file loads. Capstan calls the addon's register()
-		 * when it has the API version the addon needs, and otherwise switches the addon off with an
-		 * admin notice. On a site where Capstan is not active this never fires.
+		 * when the addon's name is not taken and Capstan has the API version the addon needs.
+		 * Otherwise it switches the addon off with an admin notice. On a site where Capstan is not
+		 * active this never fires.
 		 *
 		 * @param Contracts\Registration\Addons $addons Where to announce the addon, with add().
 		 */
@@ -120,6 +158,16 @@ final class Plugin {
 		$addons->close();
 
 		add_action( 'admin_notices', array( new Notices( $upgrade, $addons, CAPSTAN_API_VERSION ), 'render' ) );
+	}
+
+	/**
+	 * The driver for this site, chosen the first time it is asked for.
+	 */
+	private function driver(): Driver {
+		if ( null === $this->driver ) {
+			$this->driver = Chooser::choose( $this->registry );
+		}
+		return $this->driver;
 	}
 
 	/**
@@ -138,8 +186,8 @@ final class Plugin {
 		wp_trigger_error(
 			__METHOD__,
 			sprintf(
-				'Capstan upgrade step %1$s failed: %2$s raised at %3$s line %4$d.',
-				null === $upgrade->failed_step ? '(outside a step)' : (string) $upgrade->failed_step,
+				'Capstan upgrade %1$s failed: %2$s raised at %3$s line %4$d.',
+				null === $upgrade->failure ? '(before any step)' : 'step ' . $upgrade->failure->step,
 				get_class( $upgrade->error ),
 				$upgrade->error->getFile(),
 				$upgrade->error->getLine()

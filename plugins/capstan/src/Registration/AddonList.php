@@ -14,12 +14,35 @@ use Capstan\Contracts\Registration\Addons;
 use Capstan\Contracts\Registration\Registry;
 
 /**
- * The addons that announced themselves on this request, and the one place their API version is checked.
+ * The addons that announced themselves on this request, and the one place they are checked.
  *
- * An addon's register() is called from here and nowhere else, and only after the check passes. An
- * addon that fails it is kept, so that the notice can name it, and is never handed the registry.
+ * An addon's register() is called from here and nowhere else, and only after every check passes. An
+ * addon that fails one is kept with the reason, so that the notice can name it, and is never handed
+ * the registry.
+ *
+ * The checks, in this order:
+ *
+ * 1. Its name is not taken. A name belongs to the first addon that announces it, whether or not that
+ *    addon was accepted (decision 71).
+ * 2. The API version it says it needs is a whole number (decision 70).
+ * 3. That number is no higher than the API version this copy of Capstan has. The version only ever
+ *    means a minimum, so an addon that asks for 1 runs on 2.
  */
 final class AddonList implements Addons {
+
+	/**
+	 * The API version this copy of Capstan has.
+	 *
+	 * @var int
+	 */
+	private int $api_version;
+
+	/**
+	 * Every addon that announced itself, accepted or not, in order.
+	 *
+	 * @var list<Addon>
+	 */
+	private array $announced = array();
 
 	/**
 	 * The addons whose register() was called, in the order they announced themselves.
@@ -29,11 +52,11 @@ final class AddonList implements Addons {
 	private array $accepted = array();
 
 	/**
-	 * The addons that need a newer API version than this site has.
+	 * The addons that are switched off, each with the reason, in the order they announced themselves.
 	 *
-	 * @var list<Addon>
+	 * @var list<Refusal>
 	 */
-	private array $refused = array();
+	private array $refusals = array();
 
 	/**
 	 * Whether the action that addons announce themselves on has finished.
@@ -45,13 +68,19 @@ final class AddonList implements Addons {
 	/**
 	 * Constructor.
 	 *
-	 * @param string   $api_version The API version this copy of Capstan has.
+	 * @param string   $api_version The API version this copy of Capstan has: a whole number, written in digits.
 	 * @param Registry $registry    What an accepted addon registers with.
+	 * @throws \InvalidArgumentException When Capstan's own API version is not a whole number.
 	 */
 	public function __construct(
-		private readonly string $api_version,
+		string $api_version,
 		private readonly Registry $registry,
 	) {
+		$whole = self::whole_number( $api_version );
+		if ( null === $whole ) {
+			throw new \InvalidArgumentException( 'Capstan\'s API version is a whole number.' );
+		}
+		$this->api_version = $whole;
 	}
 
 	/**
@@ -64,11 +93,15 @@ final class AddonList implements Addons {
 		if ( $this->closed ) {
 			throw new \LogicException( 'An addon announces itself while the capstan_register_addons action runs, and that action has finished.' );
 		}
-		if ( in_array( $addon, $this->accepted, true ) || in_array( $addon, $this->refused, true ) ) {
+		if ( in_array( $addon, $this->announced, true ) ) {
 			return;
 		}
-		if ( ! $this->has( $addon->requires_api() ) ) {
-			$this->refused[] = $addon;
+
+		$reason = $this->reason_to_refuse( $addon );
+
+		$this->announced[] = $addon;
+		if ( null !== $reason ) {
+			$this->refusals[] = new Refusal( $addon, $reason );
 			return;
 		}
 		$this->accepted[] = $addon;
@@ -95,26 +128,65 @@ final class AddonList implements Addons {
 	}
 
 	/**
-	 * The addons that are switched off because they need a newer API version.
+	 * The addons that are switched off, for any reason, in the order they announced themselves.
 	 *
 	 * @return list<Addon>
 	 */
 	public function refused(): array {
-		return $this->refused;
+		$addons = array();
+		foreach ( $this->refusals as $refusal ) {
+			$addons[] = $refusal->addon;
+		}
+		return $addons;
 	}
 
 	/**
-	 * Whether this copy of Capstan has the API version an addon needs.
+	 * The addons that are switched off, each with the reason, in the order they announced themselves.
 	 *
-	 * A minimum that is not a plain version number cannot be compared, so it is treated as one that
-	 * Capstan does not have. version_compare() on its own would rank such a string below every number.
-	 *
-	 * @param string $needed The lowest API version the addon works with.
+	 * @return list<Refusal>
 	 */
-	private function has( string $needed ): bool {
-		if ( 1 !== preg_match( '/^\d+(\.\d+)*$/', $needed ) ) {
-			return false;
+	public function refusals(): array {
+		return $this->refusals;
+	}
+
+	/**
+	 * Why an addon is switched off, or null when it is accepted.
+	 *
+	 * @param Addon $addon An addon that has not announced itself before.
+	 * @return 'needs_newer'|'unreadable'|'name_taken'|null
+	 */
+	private function reason_to_refuse( Addon $addon ): ?string {
+		$name = $addon->name();
+		foreach ( $this->announced as $earlier ) {
+			if ( $earlier->name() === $name ) {
+				return Refusal::NAME_TAKEN;
+			}
 		}
-		return version_compare( $needed, $this->api_version, '<=' );
+
+		$needed = self::whole_number( $addon->requires_api() );
+		if ( null === $needed ) {
+			return Refusal::UNREADABLE;
+		}
+		if ( $needed > $this->api_version ) {
+			return Refusal::NEEDS_NEWER;
+		}
+		return null;
+	}
+
+	/**
+	 * Reads an API version, which is a whole number written in digits and nothing else.
+	 *
+	 * So "1" and "12" are read, and "1.0", "v1", " 1", "abc" and an empty string are not. PHP's
+	 * version_compare() is not used: it ranks 1.0 above 1, and ranks a word below every number.
+	 *
+	 * @param string $version The version as it was declared.
+	 * @return int|null Null when it is not a whole number.
+	 */
+	private static function whole_number( string $version ): ?int {
+		if ( 1 !== preg_match( '/\A[0-9]+\z/', $version ) ) {
+			return null;
+		}
+		// A number too long for an integer becomes the largest one, which is still above any version Capstan has.
+		return (int) $version;
 	}
 }

@@ -21,8 +21,10 @@ interface Addons {
 	/**
 	 * Announces an addon.
 	 *
-	 * Capstan calls the addon's register() when it has the API version the addon needs. Otherwise the
-	 * addon is switched off: register() is never called, and an admin notice says why.
+	 * Capstan calls the addon's register() when the addon's name is not taken, the API version it
+	 * says it needs is a whole number, and Capstan has that version or a later one. Otherwise the
+	 * addon is switched off: register() is never called, and an admin notice says which of the
+	 * three it failed. The addon stays active as a plugin.
 	 *
 	 * @param Addon $addon The addon.
 	 */

@@ -27,7 +27,12 @@ interface Step {
 	 * returning false, so check each result.
 	 *
 	 * It must be safe to run again, on a site where an earlier run stopped anywhere inside it,
-	 * including after its last statement.
+	 * including after its last statement. A step that raised, or that the request died inside, is
+	 * run again no sooner than 15 minutes later.
+	 *
+	 * It must finish well inside 15 minutes. A request that is longer than that inside one step is
+	 * taken for dead, and another request then starts the same step beside it. A change to many
+	 * rows runs in batches instead.
 	 *
 	 * @param Tables $tables Names Capstan's tables with the site's prefix.
 	 * @throws \Throwable When the change cannot be finished.

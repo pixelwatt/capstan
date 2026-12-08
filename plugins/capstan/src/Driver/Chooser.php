@@ -9,15 +9,14 @@ declare( strict_types=1 );
 
 namespace Capstan\Driver;
 
-use Capstan\Contracts\Capstan;
 use Capstan\Contracts\Registration\Registry;
 
 /**
  * Chooses the driver from the data mode.
  *
  * This is the only code that reads the mode. Nothing above a service may know whether the data lives
- * in WordPress or in the hosted system, so the option's name is private to this class, and code that
- * needs to know the mode asks the driver it was given.
+ * in WordPress or in the hosted system, so the option's name is private to this class. Capstan's own
+ * boot code, which has to know whether upgrade steps run on this site, asks the driver it was given.
  */
 final class Chooser {
 
@@ -36,7 +35,7 @@ final class Chooser {
 	 *
 	 * @param Registry $registry Where addons register what they add.
 	 */
-	public static function choose( Registry $registry ): Capstan {
+	public static function choose( Registry $registry ): Driver {
 		/*
 		 * The mode is set for each site, so it is read with get_option(). On multisite,
 		 * get_site_option() would read the network's value.
@@ -53,7 +52,7 @@ final class Chooser {
 	 * @param mixed    $mode     The mode, as the option holds it.
 	 * @param Registry $registry Where addons register what they add.
 	 */
-	public static function for_mode( mixed $mode, Registry $registry ): Capstan {
+	public static function for_mode( mixed $mode, Registry $registry ): Driver {
 		if ( self::LOCAL === $mode ) {
 			return new Local( $registry );
 		}

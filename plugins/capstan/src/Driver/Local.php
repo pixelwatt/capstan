@@ -17,6 +17,13 @@ namespace Capstan\Driver;
 final class Local extends Base {
 
 	/**
+	 * The local driver keeps Capstan's data in the site's own database.
+	 */
+	public function uses_site_database(): bool {
+		return true;
+	}
+
+	/**
 	 * The error for a service the local driver has not built.
 	 *
 	 * @param string $service The service's name, as the entry point's method spells it.
