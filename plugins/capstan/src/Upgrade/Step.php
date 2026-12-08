@@ -16,6 +16,12 @@ use Capstan\Storage\Tables;
  *
  * A step's number is its place in Steps::all(). Once released, a step is never edited, renumbered
  * or removed, because a site somewhere has already run it.
+ *
+ * A step makes its change directly, with $wpdb and the table names it is given. It calls no Capstan
+ * service and emits no event (decision 78). Services are written for the schema this copy ships,
+ * and a step runs on a schema that is not there yet. Every service refuses until the upgrade has
+ * finished, the permission check, the callers and the dispatcher among them, so a step has no
+ * caller and needs none.
  */
 interface Step {
 

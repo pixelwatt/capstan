@@ -22,9 +22,10 @@ define( 'CAPSTAN_PLUGIN_FILE', __FILE__ );
 
 /*
  * The API version, which an addon's minimum is compared against (decision 70). It is a whole number
- * and only ever means a minimum, so an addon that asks for 1 runs on 2. It rises by one each time the
- * registration API or a service gains something an addon can depend on. A change that would break
- * addons is a new major version of Capstan, and this check does not cover it.
+ * from 1 up, written without leading zeros (decision 80), and only ever means a minimum, so an addon
+ * that asks for 1 runs on 2. It rises by one each time the registration API or a service gains
+ * something an addon can depend on. A change that would break addons is a new major version of
+ * Capstan, and this check does not cover it.
  */
 define( 'CAPSTAN_API_VERSION', '1' );
 

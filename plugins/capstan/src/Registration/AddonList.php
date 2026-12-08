@@ -23,8 +23,9 @@ use Capstan\Contracts\Registration\Registry;
  * The checks, in this order:
  *
  * 1. Its name is not taken. A name belongs to the first addon that announces it, whether or not that
- *    addon was accepted (decision 71).
- * 2. The API version it says it needs is a whole number (decision 70).
+ *    addon was accepted (decisions 71 and 80).
+ * 2. The API version it says it needs is a whole number from 1 up, written without leading zeros
+ *    (decisions 70 and 80).
  * 3. That number is no higher than the API version this copy of Capstan has. The version only ever
  *    means a minimum, so an addon that asks for 1 runs on 2.
  */
@@ -68,19 +69,19 @@ final class AddonList implements Addons {
 	/**
 	 * Constructor.
 	 *
-	 * @param string   $api_version The API version this copy of Capstan has: a whole number, written in digits.
+	 * @param string   $api_version The API version this copy of Capstan has: a whole number from 1 up, written in digits with no leading zero.
 	 * @param Registry $registry    What an accepted addon registers with.
-	 * @throws \InvalidArgumentException When Capstan's own API version is not a whole number.
+	 * @throws \InvalidArgumentException When Capstan's own API version is not written that way.
 	 */
 	public function __construct(
 		string $api_version,
 		private readonly Registry $registry,
 	) {
-		$whole = self::whole_number( $api_version );
-		if ( null === $whole ) {
-			throw new \InvalidArgumentException( 'Capstan\'s API version is a whole number.' );
+		$number = self::version_number( $api_version );
+		if ( null === $number ) {
+			throw new \InvalidArgumentException( 'Capstan\'s API version is a whole number from 1 up, written without leading zeros.' );
 		}
-		$this->api_version = $whole;
+		$this->api_version = $number;
 	}
 
 	/**
@@ -163,7 +164,7 @@ final class AddonList implements Addons {
 			}
 		}
 
-		$needed = self::whole_number( $addon->requires_api() );
+		$needed = self::version_number( $addon->requires_api() );
 		if ( null === $needed ) {
 			return Refusal::UNREADABLE;
 		}
@@ -174,16 +175,19 @@ final class AddonList implements Addons {
 	}
 
 	/**
-	 * Reads an API version, which is a whole number written in digits and nothing else.
+	 * Reads an API version, which is a whole number from 1 up, written in digits with no leading
+	 * zero and nothing else (decisions 70 and 80).
 	 *
-	 * So "1" and "12" are read, and "1.0", "v1", " 1", "abc" and an empty string are not. PHP's
-	 * version_compare() is not used: it ranks 1.0 above 1, and ranks a word below every number.
+	 * So "1", "10" and "12" are read, and "0", "01", "1.0", "v1", " 1", "abc" and an empty string are
+	 * not. Each version therefore has one written form, and no two declarations that differ mean the
+	 * same version. PHP's version_compare() is not used: it ranks 1.0 above 1, and ranks a word
+	 * below every number.
 	 *
 	 * @param string $version The version as it was declared.
-	 * @return int|null Null when it is not a whole number.
+	 * @return int|null Null when it cannot be read.
 	 */
-	private static function whole_number( string $version ): ?int {
-		if ( 1 !== preg_match( '/\A[0-9]+\z/', $version ) ) {
+	private static function version_number( string $version ): ?int {
+		if ( 1 !== preg_match( '/\A[1-9][0-9]*\z/', $version ) ) {
 			return null;
 		}
 		// A number too long for an integer becomes the largest one, which is still above any version Capstan has.

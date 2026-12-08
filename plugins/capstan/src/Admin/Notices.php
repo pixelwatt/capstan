@@ -15,8 +15,9 @@ use Capstan\Upgrade\Outcome;
 use Capstan\Upgrade\Upgrader;
 
 /**
- * The admin notices for what went wrong while Capstan loaded: an upgrade that has not finished, a
- * site whose data is newer than the code, and each addon that is switched off.
+ * The admin notices for what Capstan found while it loaded: an upgrade that failed, an upgrade that
+ * another request is running, a site whose data is newer than the code, and each addon that is
+ * switched off.
  *
  * They appear on WordPress's own screens, such as Plugins, so they are drawn by WordPress's own
  * wp_admin_notice() and no class name is written here (decision 76).
@@ -24,11 +25,21 @@ use Capstan\Upgrade\Upgrader;
 final class Notices {
 
 	/**
+	 * WordPress's notice type for something that went wrong.
+	 */
+	private const WRONG = 'error';
+
+	/**
+	 * WordPress's notice type for something under way, with nothing wrong.
+	 */
+	private const UNDER_WAY = 'info';
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Outcome|null $upgrade     What the upgrader found or did on this request, which includes a failure the site
-	 *                                  remembers from an earlier one. Null when no upgrade runs on this site, because its
-	 *                                  data is not kept in its own database.
+	 *                                  remembers from an earlier one, and that another request is upgrading. Null when no
+	 *                                  upgrade runs on this site, because its data is not kept in its own database.
 	 * @param AddonList    $addons      The addons that announced themselves.
 	 * @param string       $api_version The API version this copy of Capstan has.
 	 */
@@ -51,42 +62,79 @@ final class Notices {
 		if ( ! current_user_can( 'activate_plugins' ) ) {
 			return;
 		}
-		foreach ( $this->messages() as $message ) {
-			wp_admin_notice( esc_html( $message ), array( 'type' => 'error' ) );
+		foreach ( $this->notices() as $notice ) {
+			wp_admin_notice( esc_html( $notice['message'] ), array( 'type' => $notice['type'] ) );
 		}
 	}
 
 	/**
-	 * The text of each notice.
+	 * Each notice: its text, and its type.
 	 *
-	 * @return list<string>
+	 * @return list<array{type: 'error'|'info', message: string}>
 	 */
-	private function messages(): array {
-		$messages = array();
+	private function notices(): array {
+		$notices = array();
 
-		$upgrade = $this->upgrade_message();
+		$upgrade = $this->upgrade_notice();
 		if ( null !== $upgrade ) {
-			$messages[] = $upgrade;
+			$notices[] = $upgrade;
 		}
 
 		foreach ( $this->addons->refusals() as $refusal ) {
-			$messages[] = $this->addon_message( $refusal );
+			$notices[] = array(
+				'type'    => self::WRONG,
+				'message' => $this->addon_message( $refusal ),
+			);
 		}
 
-		return $messages;
+		return $notices;
 	}
 
 	/**
 	 * The notice about the site's schema, or null when there is nothing to say.
 	 *
-	 * A site that another request is upgrading, with no failure remembered, gets none: nothing is wrong.
+	 * There is at most one. In each state it describes, Capstan's services refuse (decision 74), and
+	 * the notice is what tells an admin why.
+	 *
+	 * @return array{type: 'error'|'info', message: string}|null
 	 */
-	private function upgrade_message(): ?string {
+	private function upgrade_notice(): ?array {
 		if ( null === $this->upgrade ) {
 			return null;
 		}
 
-		if ( Outcome::AHEAD === $this->upgrade->state ) {
+		$wrong = $this->upgrade_failure_message( $this->upgrade );
+		if ( null !== $wrong ) {
+			return array(
+				'type'    => self::WRONG,
+				'message' => $wrong,
+			);
+		}
+
+		/*
+		 * Another request is upgrading the site, and no failure is remembered (decision 79). Nothing
+		 * is known to be wrong, so this is not an error notice. It also covers a run that died: until
+		 * its lock is found stale, 15 minutes after it was last renewed, nothing else would say why
+		 * Capstan's features are off. A remembered failure is shown in its place, by the notice above,
+		 * until the step succeeds.
+		 */
+		if ( Outcome::BUSY === $this->upgrade->state ) {
+			return array(
+				'type'    => self::UNDER_WAY,
+				'message' => __( 'Capstan is updating its data on this site. Until the update finishes, Capstan\'s features are unavailable on this site.', 'capstan' ),
+			);
+		}
+
+		return null;
+	}
+
+	/**
+	 * The text for an upgrade that went wrong, or null when none is known to have.
+	 *
+	 * @param Outcome $upgrade What the upgrader found or did on this request.
+	 */
+	private function upgrade_failure_message( Outcome $upgrade ): ?string {
+		if ( Outcome::AHEAD === $upgrade->state ) {
 			return __( 'This site\'s Capstan data was written by a newer version of Capstan than the one installed. Update Capstan. Until then, Capstan\'s features are unavailable on this site.', 'capstan' );
 		}
 
@@ -97,7 +145,7 @@ final class Notices {
 		 * request tried the step, waited, or found another request at work. What the step raised is
 		 * never shown: its message can hold stored data.
 		 */
-		if ( null !== $this->upgrade->failure ) {
+		if ( null !== $upgrade->failure ) {
 			return sprintf(
 				/* translators: 1: the number of the upgrade step that did not finish. 2: a number of minutes. */
 				_n(
@@ -106,12 +154,12 @@ final class Notices {
 					$minutes,
 					'capstan'
 				),
-				$this->upgrade->failure->step,
+				$upgrade->failure->step,
 				$minutes
 			);
 		}
 
-		if ( Outcome::FAILED === $this->upgrade->state ) {
+		if ( Outcome::FAILED === $upgrade->state ) {
 			// The run failed before it knew which step was next: the stored schema version, or the record of failures, could not be read.
 			return __( 'Capstan could not update its data on this site, because it could not read which version the data is at. Until that is put right, Capstan\'s features are unavailable on this site.', 'capstan' );
 		}
@@ -128,7 +176,18 @@ final class Notices {
 		$addon = $refusal->addon;
 
 		if ( Refusal::NAME_TAKEN === $refusal->reason ) {
-			// The two addons share a name, so the class is all that tells an admin which one this is. An anonymous class's name carries a file path after a null byte, which is left out.
+			// The two addons share a name, so the notice says where the second one is: its plugin folder, which an admin can find on the Plugins screen (decision 80).
+			$folder = PluginFolder::of( $addon );
+			if ( null !== $folder ) {
+				return sprintf(
+					/* translators: 1: the addon's name. 2: the name of the plugin folder that holds the addon which announced the name a second time. */
+					__( 'A second addon announced the name "%1$s", which another addon already has. Addon names are unique, so the second one, in the plugin folder "%2$s", is switched off.', 'capstan' ),
+					$addon->name(),
+					$folder
+				);
+			}
+
+			// The folder could not be worked out, so the class is all that is left to tell the two apart. An anonymous class's name carries a file path after a null byte, which is left out.
 			$class = explode( "\0", get_class( $addon ) )[0];
 
 			return sprintf(
@@ -142,7 +201,7 @@ final class Notices {
 		if ( Refusal::UNREADABLE === $refusal->reason ) {
 			return sprintf(
 				/* translators: 1: the addon's name. 2: the Capstan API version the addon says it needs, as the addon wrote it. */
-				__( 'The addon "%1$s" says it needs Capstan API version "%2$s", which cannot be read. The version is a whole number, such as 1. The addon is switched off until its author corrects it.', 'capstan' ),
+				__( 'The addon "%1$s" says it needs Capstan API version "%2$s", which cannot be read. The version is a whole number from 1 up, written without leading zeros, such as 1 or 12. The addon is switched off until its author corrects it.', 'capstan' ),
 				$addon->name(),
 				$addon->requires_api()
 			);

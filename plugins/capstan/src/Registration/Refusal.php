@@ -22,7 +22,8 @@ final class Refusal {
 	public const NEEDS_NEWER = 'needs_newer';
 
 	/**
-	 * The API version the addon says it needs is not a whole number, so it cannot be read (decision 70).
+	 * The API version the addon says it needs cannot be read: it is not a whole number from 1 up,
+	 * written without leading zeros (decisions 70 and 80).
 	 */
 	public const UNREADABLE = 'unreadable';
 
