@@ -86,6 +86,13 @@ final class GuardedTest extends TestCase {
 			'a dead run left the lock in a step' => array(
 				static fn(): Outcome => self::upgrade( self::steps( 2 ), new MemoryVersionStore( 1 ), LockRow::held_elsewhere( 2, self::T0 - 60, true ) ),
 			),
+			'the stored version cannot be read'  => array(
+				static function (): Outcome {
+					$versions             = new MemoryVersionStore( 1 );
+					$versions->unreadable = true;
+					return self::upgrade( self::steps( 2 ), $versions );
+				},
+			),
 		);
 	}
 
@@ -182,6 +189,24 @@ final class GuardedTest extends TestCase {
 			$errors[ get_class( $raised ) ] = true;
 		}
 		$this->assertCount( 1, $errors );
+	}
+
+	/**
+	 * Decision 78: the permission check, the callers and the dispatcher are services like the rest,
+	 * and refuse while the schema is not current. The list of services is read from the interface,
+	 * so this holds that they are on it.
+	 */
+	public function test_access_callers_and_dispatcher_are_among_the_services_that_refuse(): void {
+		$this->assertArrayHasKey( 'access', self::services() );
+		$this->assertArrayHasKey( 'callers', self::services() );
+		$this->assertArrayHasKey( 'dispatcher', self::services() );
+
+		$schema = new Schema();
+		$schema->settle( self::upgrade( self::steps( 2 ), new MemoryVersionStore( 0 ), LockRow::held_elsewhere( 1, self::T0 ) ) );
+		$capstan = $this->local( $schema, new Registrations() );
+		foreach ( array( 'access', 'callers', 'dispatcher' ) as $service ) {
+			$this->assertInstanceOf( SchemaNotCurrent::class, $this->raised( $capstan, $service ), $service . '() during another request\'s upgrade.' );
+		}
 	}
 
 	/**

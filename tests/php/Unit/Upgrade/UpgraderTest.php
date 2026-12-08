@@ -583,4 +583,245 @@ final class UpgraderTest extends TestCase {
 		$this->assertTrue( $outcome->is_current() );
 		$this->assertSame( array(), $this->journal->runs );
 	}
+
+	/*
+	 * Round three, review two finding 1: two requests at once, each with its own copy of the options.
+	 */
+
+	/**
+	 * Decision 72: a request that saw a failure as due before another request retried it and failed
+	 * again does not run the step again seconds later. It reads the failure again under the lock.
+	 */
+	public function test_a_failure_seen_stale_before_the_lock_is_read_again_under_it(): void {
+		$steps          = $this->steps( 3 );
+		$versions       = new MemoryVersionStore( 1 );
+		$this->failures = new MemoryFailureStore( new Failure( 2, self::T0 ) );
+
+		// Request B loaded its options at T0 + 900, when the failure from T0 was due.
+		$this->clock->time = self::T0 + self::FIFTEEN_MINUTES;
+		$this->failures->freeze_recall();
+
+		// Request A, at the same moment, retries step 2, which fails again.
+		$steps[2]->fails = true;
+		$retry           = $this->request( $steps, $versions )->run();
+		$this->assertSame( Outcome::FAILED, $retry->state, 'The situation was not set up.' );
+		$this->assertSame( self::T0 + self::FIFTEEN_MINUTES, $this->failures->stored?->at );
+		$steps[2]->fails = false;
+
+		// Request B goes on, seconds later, with the failure from T0 still in its copy.
+		$this->clock->time = self::T0 + self::FIFTEEN_MINUTES + 5;
+		$outcome           = $this->request( $steps, $versions )->run();
+
+		$this->assertSame( array( 2 ), $this->journal->runs, 'Step 2 ran once, in request A, and not again 5 seconds later.' );
+		$this->assertFalse( $outcome->is_current() );
+		$this->assertSame( 1, $versions->stored );
+		$this->assertSame( self::T0 + self::FIFTEEN_MINUTES, $this->failures->stored->at, 'The failure is still timed from request A\'s attempt.' );
+		$this->assertNull( $this->row->holder, 'Request B let the lock go.' );
+	}
+
+	/*
+	 * Round three, review two finding 2: a stored version that cannot be read.
+	 */
+
+	/**
+	 * A stored version that is not a version is not taken for 0, which would run every step again on
+	 * a site that already has them. Nothing runs, and the site is not current.
+	 */
+	public function test_an_unreadable_stored_version_runs_no_step_and_is_not_taken_for_zero(): void {
+		$versions             = new MemoryVersionStore( 2 );
+		$versions->unreadable = true;
+
+		$outcome = $this->request( $this->steps( 3 ), $versions )->run();
+
+		$this->assertSame( array(), $this->journal->runs, 'No step runs again on a site whose version cannot be read.' );
+		$this->assertSame( array(), $versions->asked, 'The version is never moved.' );
+		$this->assertSame( Outcome::FAILED, $outcome->state );
+		$this->assertFalse( $outcome->is_current() );
+		$this->assertNull( $outcome->version, 'The outcome says the version could not be read.' );
+		$this->assertNull( $this->row->holder );
+	}
+
+	/**
+	 * A version that reads cheaply but cannot be read again under the lock runs no step, and the lock
+	 * is let go.
+	 */
+	public function test_a_version_that_cannot_be_read_under_the_lock_runs_no_step(): void {
+		$versions                = new MemoryVersionStore( 0 );
+		$versions->reload_raises = true;
+
+		$outcome = $this->request( $this->steps( 3 ), $versions )->run();
+
+		$this->assertSame( array(), $this->journal->runs );
+		$this->assertSame( array(), $versions->asked );
+		$this->assertSame( Outcome::FAILED, $outcome->state );
+		$this->assertNull( $this->row->holder, 'The lock is let go.' );
+	}
+
+	/*
+	 * Round three, review two finding 3: storage that raises inside the upgrader. run() never raises,
+	 * and a storage error is a failure, never "another request is upgrading".
+	 */
+
+	/**
+	 * A lock that could not be written is a failure and not busy, or the site would never run a step
+	 * and never say why. Decision 80: it is shown as the next step, which did not finish.
+	 */
+	public function test_a_lock_that_could_not_be_written_is_a_failure_of_the_next_step_and_not_busy(): void {
+		$lock                 = new MemoryLock( $this->row, $this->clock );
+		$lock->acquire_raises = true;
+		$versions             = new MemoryVersionStore( 1 );
+
+		$outcome = $this->request( $this->steps( 3 ), $versions, $lock )->run();
+
+		$this->assertSame( Outcome::FAILED, $outcome->state );
+		$this->assertNotSame( Outcome::BUSY, $outcome->state );
+		$this->assertSame( 2, $outcome->failure?->step, 'The next step is the one that did not finish.' );
+		$this->assertSame( array(), $this->journal->runs );
+		$this->assertSame( 1, $versions->stored );
+	}
+
+	/**
+	 * A renewal that raises before a step stops the run before that step, and decision 80 shows it as
+	 * that step, which did not finish.
+	 */
+	public function test_a_renewal_that_raises_stops_the_run_before_the_step(): void {
+		$lock                  = new MemoryLock( $this->row, $this->clock );
+		$lock->renew_raises_at = 2;
+		$versions              = new MemoryVersionStore( 0 );
+
+		$outcome = $this->request( $this->steps( 3 ), $versions, $lock )->run();
+
+		$this->assertSame( array( 1 ), $this->journal->runs, 'Step 2 never started.' );
+		$this->assertSame( 1, $versions->stored );
+		$this->assertSame( Outcome::FAILED, $outcome->state );
+		$this->assertSame( 2, $outcome->failure?->step );
+		$this->assertSame( 2, $this->failures->stored?->step, 'The failure is remembered, so the next request waits.' );
+		$this->assertNull( $this->row->holder, 'The lock is let go.' );
+	}
+
+	/**
+	 * A record of failures that cannot be read under the lock runs no step, and the lock is let go.
+	 */
+	public function test_a_record_of_failures_that_cannot_be_read_under_the_lock_runs_no_step(): void {
+		$this->failures->reload_raises = true;
+		$versions                      = new MemoryVersionStore( 0 );
+
+		$outcome = $this->request( $this->steps( 3 ), $versions )->run();
+
+		$this->assertSame( array(), $this->journal->runs );
+		$this->assertSame( Outcome::FAILED, $outcome->state );
+		$this->assertSame( 0, $versions->stored );
+		$this->assertNull( $this->row->holder );
+	}
+
+	/**
+	 * A failure that cannot be remembered is still reported on this request, and the lock is let go.
+	 */
+	public function test_a_failure_that_cannot_be_remembered_is_still_reported(): void {
+		$this->failures->remember_raises = true;
+		$steps                           = $this->steps( 3 );
+		$steps[2]->fails                 = true;
+		$versions                        = new MemoryVersionStore( 0 );
+
+		$outcome = $this->request( $steps, $versions )->run();
+
+		$this->assertSame( Outcome::FAILED, $outcome->state );
+		$this->assertSame( 2, $outcome->failure?->step );
+		$this->assertSame( array( 1, 2 ), $this->journal->runs );
+		$this->assertSame( 1, $versions->stored );
+		$this->assertNull( $this->row->holder );
+	}
+
+	/**
+	 * A dead run's failure that cannot be remembered, when its lock is taken over, is still reported,
+	 * no step runs, and the lock is let go.
+	 */
+	public function test_a_dead_runs_failure_that_cannot_be_remembered_is_still_reported(): void {
+		$this->row                       = LockRow::held_elsewhere( 2, self::T0 - 100, true );
+		$this->failures->remember_raises = true;
+		$versions                        = new MemoryVersionStore( 1 );
+
+		try {
+			$outcome = $this->request( $this->steps( 3 ), $versions )->run();
+		} catch ( \Throwable $raised ) {
+			$this->fail( 'run() raised: ' . get_class( $raised ) );
+		}
+
+		$this->assertSame( Outcome::FAILED, $outcome->state );
+		$this->assertSame( 2, $outcome->failure?->step );
+		$this->assertSame( array(), $this->journal->runs );
+		$this->assertNull( $this->row->holder );
+	}
+
+	/**
+	 * It never raises: the same holds for every storage error at once.
+	 */
+	public function test_run_never_raises_whatever_the_storage_does(): void {
+		foreach ( array( 'acquire', 'renew', 'read', 'reload', 'advance', 'failures', 'remember' ) as $case ) {
+			$this->setUp();
+			$lock     = new MemoryLock( $this->row, $this->clock );
+			$versions = new MemoryVersionStore( 0 );
+			switch ( $case ) {
+				case 'acquire':
+					$lock->acquire_raises = true;
+					break;
+				case 'renew':
+					$lock->renew_raises_at = 2;
+					break;
+				case 'read':
+					$versions->unreadable = true;
+					break;
+				case 'reload':
+					$versions->reload_raises = true;
+					break;
+				case 'advance':
+					$versions->fail_next_advance = true;
+					break;
+				case 'failures':
+					$this->failures->reload_raises = true;
+					break;
+				case 'remember':
+					$this->failures->remember_raises = true;
+					$versions->fail_next_advance     = true;
+					break;
+			}
+
+			try {
+				$outcome = $this->request( $this->steps( 2 ), $versions, $lock )->run();
+			} catch ( \Throwable $raised ) {
+				$this->fail( 'run() raised when ' . $case . ' raised: ' . get_class( $raised ) );
+			}
+
+			$this->assertSame( Outcome::FAILED, $outcome->state, 'When ' . $case . ' raised.' );
+			$this->assertNull( $this->row->holder, 'The lock is let go when ' . $case . ' raised.' );
+		}
+	}
+
+	/*
+	 * Round three: decision 80, how a run that died is timed.
+	 */
+
+	/**
+	 * Decision 80: a run that died is timed from the last moment it was known to be alive, which is
+	 * its last renewal of the lock, and not from when the next request found it.
+	 */
+	public function test_a_dead_run_is_timed_from_its_last_renewal(): void {
+		$renewed   = self::T0 - 600;
+		$this->row = LockRow::held_elsewhere( 2, $renewed, true );
+		$versions  = new MemoryVersionStore( 1 );
+		$steps     = $this->steps( 3 );
+
+		$this->request( $steps, $versions )->run();
+
+		$this->assertSame( $renewed, $this->failures->stored?->at, 'The failure is timed from the last renewal.' );
+
+		$this->clock->time = $renewed + self::FIFTEEN_MINUTES - 1;
+		$this->assertSame( Outcome::WAITING, $this->request( $steps, $versions )->run()->state );
+
+		$this->clock->time = $renewed + self::FIFTEEN_MINUTES;
+		$outcome           = $this->request( $steps, $versions )->run();
+
+		$this->assertSame( Outcome::UPGRADED, $outcome->state, '15 minutes after the last renewal, before 15 minutes after it was found.' );
+		$this->assertSame( array( 2, 3 ), $this->journal->runs );
+	}
 }

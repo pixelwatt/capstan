@@ -98,7 +98,7 @@ final class AddonListTest extends TestCase {
 	}
 
 	/**
-	 * Declarations that are not a whole number (decision 70).
+	 * Declarations that are not a whole number from 1 up, written without leading zeros (decisions 70 and 80).
 	 *
 	 * @return array<string, array{string}>
 	 */
@@ -108,6 +108,8 @@ final class AddonListTest extends TestCase {
 			'1.0.0'        => array( '1.0.0' ),
 			'letters'      => array( 'abc' ),
 			'empty string' => array( '' ),
+			'zero'         => array( '0' ),
+			'leading zero' => array( '01' ),
 		);
 	}
 
@@ -205,5 +207,54 @@ final class AddonListTest extends TestCase {
 		$text = (string) file_get_contents( dirname( __DIR__, 4 ) . '/plugins/capstan/capstan.php' ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- Runs without WordPress.
 
 		$this->assertMatchesRegularExpression( "/define\(\s*'CAPSTAN_API_VERSION',\s*'[1-9][0-9]*'\s*\)/", $text );
+	}
+
+	/**
+	 * Decision 80: 1 and 10 are read, and each runs on an API that has it.
+	 */
+	public function test_whole_numbers_from_1_up_are_read(): void {
+		$list = new AddonList( '10', new Registrations() );
+		$one  = new FakeAddon( '1', 'one' );
+		$ten  = new FakeAddon( '10', 'ten' );
+
+		$list->add( $one );
+		$list->add( $ten );
+
+		$this->assertSame( array( $one, $ten ), $list->accepted() );
+		$this->assertCount( 1, $ten->registered_with );
+	}
+
+	/**
+	 * A first addon that is switched off, by what it declared and why.
+	 *
+	 * @return array<string, array{string, string}>
+	 */
+	public static function first_addon_switched_off(): array {
+		return array(
+			'needs a newer version' => array( '2', Refusal::NEEDS_NEWER ),
+			'unreadable'            => array( '1.0', Refusal::UNREADABLE ),
+		);
+	}
+
+	/**
+	 * Decision 80: a name belongs to the first addon that announces it, even when that addon was
+	 * itself switched off, so a second addon with the name is switched off too.
+	 *
+	 * @dataProvider first_addon_switched_off
+	 * @param string $first_requires What the first addon declared.
+	 * @param string $first_reason   Why the first addon is switched off.
+	 */
+	public function test_a_name_stays_with_the_first_addon_when_that_addon_was_switched_off( string $first_requires, string $first_reason ): void {
+		$list   = new AddonList( '1', new Registrations() );
+		$first  = new FakeAddon( $first_requires, 'directory' );
+		$second = new FakeAddon( '1', 'directory' );
+
+		$list->add( $first );
+		$list->add( $second );
+
+		$this->assertSame( array(), $list->accepted() );
+		$this->assertSame( array(), $second->registered_with );
+		$this->assertSame( $first_reason, $this->reason( $list, $first ) );
+		$this->assertSame( Refusal::NAME_TAKEN, $this->reason( $list, $second ) );
 	}
 }

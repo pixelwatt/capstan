@@ -200,7 +200,11 @@ final class NoticesTest extends TestCase {
 		$busy = self::upgrade( 3, new MemoryVersionStore( 1 ), $failures, LockRow::held_elsewhere( 2, self::T0 ) );
 
 		$this->assertSame( Outcome::BUSY, $busy->state );
-		$this->assertCount( 1, $this->shown( $busy ) );
+		$notices = $this->shown( $busy );
+		$errors  = array_values( array_filter( $notices, static fn( array $notice ): bool => 'error' === ( $notice['args']['type'] ?? null ) ) );
+		$this->assertCount( 1, $errors, 'The failure notice is shown.' );
+		$this->assertStringContainsString( '2', $errors[0]['message'], 'It names the step that did not finish.' );
+		// Whether decision 79's updating notice also shows beside it is not settled: see pull request 15.
 	}
 
 	/**
@@ -251,8 +255,12 @@ final class NoticesTest extends TestCase {
 	 * @param string $requires What the addon declared.
 	 * @param string $name     Its name.
 	 * @param bool   $twice    Whether another addon announced the same name first.
+	 * @param string $plugins  The folder that stands for the site's plugins, or '' for one that holds none of the test's code.
 	 */
-	private function addon_notice( string $requires, string $name, bool $twice = false ): string {
+	private function addon_notice( string $requires, string $name, bool $twice = false, string $plugins = '' ): string {
+		if ( '' !== $plugins ) {
+			$GLOBALS['capstan_wp']['plugin_dir'] = $plugins;
+		}
 		$addons = new AddonList( '1', new Registrations() );
 		if ( $twice ) {
 			$addons->add( new FakeAddon( '1', $name ) );
@@ -304,6 +312,147 @@ final class NoticesTest extends TestCase {
 	}
 
 	/**
+	 * Review two, finding 4: the taken-name notice is not the needs-newer notice with other numbers in
+	 * it. An addon whose name is taken needs no newer version, so its notice says nothing of one.
+	 */
+	public function test_the_taken_name_notice_says_nothing_of_a_newer_version(): void {
+		$taken = $this->addon_notice( '1', 'Directory', true );
+
+		$this->assertDoesNotMatchRegularExpression( '/\bnewer\b/i', $taken );
+		$this->assertDoesNotMatchRegularExpression( '/API version/i', $taken );
+		$this->assertDoesNotMatchRegularExpression( '/cannot be read|could not be read/i', $taken );
+	}
+
+	/**
+	 * Decision 80: the notice for a taken name gives the second addon's plugin folder, which an admin
+	 * can find on the Plugins screen.
+	 *
+	 * The second addon is declared in tests/php/Fixtures/plugins/acme-directory, and that folder's
+	 * parent stands for the site's plugins. The folder's name appears nowhere in the class.
+	 */
+	public function test_the_taken_name_notice_gives_the_second_addons_plugin_folder(): void {
+		require_once dirname( __DIR__, 2 ) . '/Fixtures/plugins/acme-directory/AcmeDirectoryAddon.php';
+		$GLOBALS['capstan_wp']['plugin_dir'] = dirname( __DIR__, 2 ) . '/Fixtures/plugins';
+		$addons                              = new AddonList( '1', new Registrations() );
+		$addons->add( new FakeAddon( '1', 'Directory' ) );
+		$addons->add( new \Capstan\Tests\Fixtures\AcmeDirectoryAddon( 'Directory' ) );
+
+		$texts = self::texts( $this->shown( null, $addons ) );
+
+		$this->assertCount( 1, $texts );
+		$this->assertStringContainsString( 'acme-directory', $texts[0] );
+		$this->assertStringContainsString( 'Directory', $texts[0] );
+	}
+
+	/**
+	 * Where a plugin folder cannot be worked out, for each reason a folder may be missing.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function no_plugin_folder(): array {
+		return array(
+			'the class is not among the plugins' => array( '/nowhere/wp-content/plugins' ),
+			'the plugin is one file, no folder'  => array( dirname( __DIR__, 2 ) . '/Support' ),
+		);
+	}
+
+	/**
+	 * Decision 80: when the plugin folder cannot be worked out, the notice for a taken name falls
+	 * back to the addon's PHP class.
+	 *
+	 * @dataProvider no_plugin_folder
+	 * @param string $plugins The folder that stands for the site's plugins.
+	 */
+	public function test_the_taken_name_notice_falls_back_to_the_class( string $plugins ): void {
+		$taken = $this->addon_notice( '1', 'Directory', true, $plugins );
+
+		$this->assertStringContainsString( esc_html( FakeAddon::class ), $taken );
+	}
+
+	/**
+	 * Decision 79: while another request is upgrading and no failure is remembered, a person who can
+	 * activate plugins sees a notice that Capstan is updating its data. It is not an error notice,
+	 * and it is none of the notices for a failure.
+	 */
+	public function test_another_requests_upgrade_shows_an_updating_notice_that_is_not_an_error(): void {
+		$busy = self::upgrade( 2, new MemoryVersionStore( 0 ), new MemoryFailureStore(), LockRow::held_elsewhere( 1, self::T0 ) );
+		$this->assertSame( Outcome::BUSY, $busy->state, 'The situation was not set up.' );
+		$this->assertNull( $busy->failure );
+
+		$notices = $this->shown( $busy );
+
+		$this->assertCount( 1, $notices );
+		$this->assertNotSame( 'error', $notices[0]['args']['type'] ?? null, 'Nothing is known to be wrong.' );
+		$this->assertContains( $notices[0]['args']['type'] ?? null, array( 'info', 'warning', 'success' ) );
+		$this->assertStringContainsString( 'Capstan', $notices[0]['message'] );
+		$this->assertMatchesRegularExpression( '/updat/i', $notices[0]['message'] );
+
+		$failures = array(
+			'a failed step'         => $this->failed_notice(),
+			'a run that died'       => self::texts( $this->shown( self::upgrade( 3, new MemoryVersionStore( 1 ), new MemoryFailureStore(), LockRow::held_elsewhere( 2, self::T0 - 60, true ) ) ) )[0],
+			'an unreadable version' => $this->unreadable_version_notice(),
+			'a site ahead of'       => self::texts( $this->shown( self::upgrade( 1, new MemoryVersionStore( 4 ), new MemoryFailureStore() ) ) )[0],
+		);
+		foreach ( $failures as $situation => $text ) {
+			$this->assertNotSame( $text, $notices[0]['message'], 'The updating notice is not the one for ' . $situation . '.' );
+		}
+	}
+
+	/**
+	 * Decision 79: a run that died has left its lock, and until the lock is found stale the site
+	 * looks busy. The updating notice is what says why Capstan's features are off in that window.
+	 */
+	public function test_a_lock_not_yet_found_stale_shows_the_updating_notice(): void {
+		$busy = self::upgrade( 2, new MemoryVersionStore( 1 ), new MemoryFailureStore(), LockRow::held_elsewhere( 2, self::T0 - 600 ) );
+
+		$notices = $this->shown( $busy );
+
+		$this->assertCount( 1, $notices );
+		$this->assertNotSame( 'error', $notices[0]['args']['type'] ?? null );
+	}
+
+	/**
+	 * Decision 79 and the notices settled on issue 1: only people who can activate plugins see the
+	 * updating notice.
+	 */
+	public function test_only_people_who_can_activate_plugins_see_the_updating_notice(): void {
+		$busy = self::upgrade( 2, new MemoryVersionStore( 0 ), new MemoryFailureStore(), LockRow::held_elsewhere( 1, self::T0 ) );
+
+		$this->assertSame( array(), $this->shown( $busy, null, array() ) );
+		$this->assertSame( array(), $this->shown( $busy, null, array( 'manage_options', 'capstan_manage' ) ) );
+		$this->assertCount( 1, $this->shown( $busy, null, array( 'activate_plugins' ) ) );
+	}
+
+	/**
+	 * The notice for a stored version that cannot be read.
+	 */
+	private function unreadable_version_notice(): string {
+		$versions             = new MemoryVersionStore( 2 );
+		$versions->unreadable = true;
+		$texts                = self::texts( $this->shown( self::upgrade( 3, $versions, new MemoryFailureStore() ) ) );
+		$this->assertCount( 1, $texts );
+		return $texts[0];
+	}
+
+	/**
+	 * Review two, finding 2: a stored version that cannot be read has an error notice of its own,
+	 * which is not the one for a failed step or a site ahead of the code.
+	 */
+	public function test_an_unreadable_stored_version_has_an_error_notice_of_its_own(): void {
+		$versions             = new MemoryVersionStore( 2 );
+		$versions->unreadable = true;
+
+		$notices = $this->shown( self::upgrade( 3, $versions, new MemoryFailureStore() ) );
+
+		$this->assertCount( 1, $notices );
+		$this->assertSame( 'error', $notices[0]['args']['type'] ?? null );
+		$this->assertStringContainsString( 'Capstan', $notices[0]['message'] );
+		$this->assertStringNotContainsString( 'not a version', $notices[0]['message'], 'What the store raised is never shown.' );
+		$this->assertNotSame( $this->failed_notice(), $notices[0]['message'] );
+		$this->assertNotSame( self::texts( $this->shown( self::upgrade( 1, new MemoryVersionStore( 4 ), new MemoryFailureStore() ) ) )[0], $notices[0]['message'] );
+	}
+
+	/**
 	 * Escape on the way out: an addon's name is printed as text, never as markup.
 	 */
 	public function test_an_addons_name_is_escaped(): void {
@@ -325,6 +474,8 @@ final class NoticesTest extends TestCase {
 		$addons->add( new FakeAddon( '1', 'taken' ) );
 		$this->shown( self::upgrade( 1, new MemoryVersionStore( 4 ), new MemoryFailureStore() ), $addons );
 		$this->failed_notice();
+		$this->unreadable_version_notice();
+		$this->shown( self::upgrade( 2, new MemoryVersionStore( 0 ), new MemoryFailureStore(), LockRow::held_elsewhere( 1, self::T0 ) ) );
 
 		$this->assertNotSame( array(), $GLOBALS['capstan_wp']['domains'] );
 		$this->assertSame( array( 'capstan' ), array_values( array_unique( $GLOBALS['capstan_wp']['domains'] ) ) );

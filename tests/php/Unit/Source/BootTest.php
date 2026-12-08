@@ -240,6 +240,42 @@ final class BootTest extends TestCase {
 	}
 
 	/**
+	 * Review two, finding 2: a stored version that is not a version is not taken for 0. The site shows
+	 * one notice, writes nothing, refuses every service, and the stored value, which is data, reaches
+	 * neither the notice nor the debug log. Addons still register.
+	 */
+	public function test_an_unreadable_stored_version_shows_one_notice_writes_nothing_and_refuses(): void {
+		$stored = 'jane@example.org';
+		$addon  = new FakeAddon( '1' );
+		$this->load( array( self::VERSION => $stored ), $addon );
+		$early = capstan();
+
+		$this->plugins_loaded();
+
+		$notices = $this->admin_notices();
+		$this->assertCount( 1, $notices );
+		$this->assertStringNotContainsString( $stored, $notices[0] );
+		$this->assertSame( $stored, $GLOBALS['capstan_wp']['options'][ self::VERSION ] );
+		$this->assertSame( array(), array_filter( $GLOBALS['capstan_wp']['writes'], static fn( array $write ): bool => self::VERSION === $write[1] ), 'The version is not written.' );
+		$this->assertSame( array(), $GLOBALS['capstan_wp']['db'], 'Nothing is sent past the options API.' );
+		$this->assertInstanceOf( SchemaNotCurrent::class, $this->refusal( $early ) );
+		$this->assertInstanceOf( SchemaNotCurrent::class, $this->refusal( capstan() ) );
+		try {
+			( new \Capstan\Upgrade\OptionVersionStore() )->read();
+			$this->fail( 'The store read the value as a version.' );
+		} catch ( \UnexpectedValueException $raised ) {
+			$message = $raised->getMessage();
+		}
+		foreach ( $GLOBALS['capstan_wp']['errors'] as $line ) {
+			$this->assertStringNotContainsString( $stored, (string) $line, 'The debug line holds no stored data.' );
+			if ( '' !== $message ) {
+				$this->assertStringNotContainsString( $message, (string) $line, 'The debug line holds no error message: it can hold stored data.' );
+			}
+		}
+		$this->assertCount( 1, $addon->registered_with );
+	}
+
+	/**
 	 * Settled on issue 1: an addon switched off is named in a notice, and its register() is never called.
 	 */
 	public function test_an_addon_switched_off_at_boot_is_named_in_a_notice(): void {

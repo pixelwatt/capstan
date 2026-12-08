@@ -40,6 +40,20 @@ final class MemoryVersionStore implements VersionStore {
 	public bool $fail_next_advance = false;
 
 	/**
+	 * Whether what is stored is not a version, so read() and reload() raise.
+	 *
+	 * @var bool
+	 */
+	public bool $unreadable = false;
+
+	/**
+	 * Whether reload() raises, as a database that went away between the cheap read and the lock would.
+	 *
+	 * @var bool
+	 */
+	public bool $reload_raises = false;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param int      $stored The version as the database holds it.
@@ -51,15 +65,29 @@ final class MemoryVersionStore implements VersionStore {
 
 	/**
 	 * The version as this request can cheaply see it.
+	 *
+	 * @throws \UnexpectedValueException When told what is stored is not a version.
 	 */
 	public function read(): int {
+		if ( $this->unreadable ) {
+			throw new \UnexpectedValueException( 'The stored version is not a version.' );
+		}
 		return $this->cached ?? $this->stored;
 	}
 
 	/**
 	 * The version as the database holds it.
+	 *
+	 * @throws \UnexpectedValueException When told what is stored is not a version.
+	 * @throws \RuntimeException When told the database went away.
 	 */
 	public function reload(): int {
+		if ( $this->unreadable ) {
+			throw new \UnexpectedValueException( 'The stored version is not a version.' );
+		}
+		if ( $this->reload_raises ) {
+			throw new \RuntimeException( 'The version could not be read.' );
+		}
 		return $this->stored;
 	}
 

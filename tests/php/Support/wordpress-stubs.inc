@@ -127,6 +127,20 @@ function esc_html__( $text, $domain = 'default' ) {
 function number_format_i18n( $number, $decimals = 0 ) {
 	return number_format( (float) $number, $decimals );
 }
+/*
+ * The site's plugins folder. A test sets $capstan_wp['plugin_dir'] to make a folder of its own
+ * fixtures stand for it. These two follow WordPress's own, less its handling of symbolic links.
+ */
+function wp_normalize_path( $path ) {
+	$path = str_replace( '\\', '/', (string) $path );
+	return (string) preg_replace( '|(?<=.)/+|', '/', $path );
+}
+function plugin_basename( $file ) {
+	$file       = wp_normalize_path( $file );
+	$plugin_dir = wp_normalize_path( $GLOBALS['capstan_wp']['plugin_dir'] ?? '/nowhere/wp-content/plugins' );
+	$file       = (string) preg_replace( '#^' . preg_quote( $plugin_dir, '#' ) . '/#', '', $file );
+	return trim( $file, '/' );
+}
 function wp_admin_notice( $message, $args = array() ) {
 	$GLOBALS['capstan_wp']['notices'][] = array(
 		'message' => $message,
