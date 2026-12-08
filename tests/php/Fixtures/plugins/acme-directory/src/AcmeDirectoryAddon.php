@@ -13,9 +13,10 @@ use Capstan\Contracts\Registration\Addon;
 use Capstan\Contracts\Registration\Registry;
 
 /**
- * An addon declared in tests/php/Fixtures/plugins/acme-directory. With tests/php/Fixtures/plugins
- * standing for the site's plugins, its plugin folder is acme-directory, a name that appears nowhere
- * in its class.
+ * An addon declared in tests/php/Fixtures/plugins/acme-directory/src, as the plugins in this
+ * repository keep their classes. With tests/php/Fixtures/plugins standing for the site's plugins, its
+ * plugin folder is acme-directory, a name that appears nowhere in its class. The folder that holds the
+ * file is src, which an admin would not find on the Plugins screen.
  */
 final class AcmeDirectoryAddon implements Addon {
 

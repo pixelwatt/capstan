@@ -328,11 +328,13 @@ final class NoticesTest extends TestCase {
 	 * Decision 80: the notice for a taken name gives the second addon's plugin folder, which an admin
 	 * can find on the Plugins screen.
 	 *
-	 * The second addon is declared in tests/php/Fixtures/plugins/acme-directory, and that folder's
-	 * parent stands for the site's plugins. The folder's name appears nowhere in the class.
+	 * The second addon is declared in tests/php/Fixtures/plugins/acme-directory/src, and
+	 * tests/php/Fixtures/plugins stands for the site's plugins. The plugin folder is acme-directory,
+	 * the first folder below the plugins, and not src, the folder that holds the file. The folder's
+	 * name appears nowhere in the class.
 	 */
 	public function test_the_taken_name_notice_gives_the_second_addons_plugin_folder(): void {
-		require_once dirname( __DIR__, 2 ) . '/Fixtures/plugins/acme-directory/AcmeDirectoryAddon.php';
+		require_once dirname( __DIR__, 2 ) . '/Fixtures/plugins/acme-directory/src/AcmeDirectoryAddon.php';
 		$GLOBALS['capstan_wp']['plugin_dir'] = dirname( __DIR__, 2 ) . '/Fixtures/plugins';
 		$addons                              = new AddonList( '1', new Registrations() );
 		$addons->add( new FakeAddon( '1', 'Directory' ) );
@@ -341,7 +343,8 @@ final class NoticesTest extends TestCase {
 		$texts = self::texts( $this->shown( null, $addons ) );
 
 		$this->assertCount( 1, $texts );
-		$this->assertStringContainsString( 'acme-directory', $texts[0] );
+		$this->assertStringContainsString( 'acme-directory', $texts[0], 'The notice gives the plugin folder.' );
+		$this->assertStringNotContainsString( 'src', $texts[0], 'The notice does not give the folder that holds the class file.' );
 		$this->assertStringContainsString( 'Directory', $texts[0] );
 	}
 
@@ -387,6 +390,8 @@ final class NoticesTest extends TestCase {
 		$this->assertContains( $notices[0]['args']['type'] ?? null, array( 'info', 'warning', 'success' ) );
 		$this->assertStringContainsString( 'Capstan', $notices[0]['message'] );
 		$this->assertMatchesRegularExpression( '/updat/i', $notices[0]['message'] );
+		$this->assertMatchesRegularExpression( '/features/i', $notices[0]['message'], 'Decision 79: the notice says what is off.' );
+		$this->assertMatchesRegularExpression( '/unavailable/i', $notices[0]['message'], 'Decision 79: Capstan\'s features are unavailable until the update finishes.' );
 
 		$failures = array(
 			'a failed step'         => $this->failed_notice(),

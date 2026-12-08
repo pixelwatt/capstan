@@ -110,6 +110,7 @@ final class AddonListTest extends TestCase {
 			'empty string' => array( '' ),
 			'zero'         => array( '0' ),
 			'leading zero' => array( '01' ),
+			'newline'      => array( "1\n" ),
 		);
 	}
 
