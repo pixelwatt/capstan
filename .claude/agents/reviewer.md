@@ -18,6 +18,11 @@ Read the brief and the spec sections it cites before you read the diff. Then che
 6. **The tests.** Each rule the brief cites has a test that would fail if the rule were broken. Check this by breaking the code in a scratch copy outside the worktree, one place at a time, and running the suite. The refusals are tested. No test asserts what the code does where it should assert what the spec says.
 7. **Scope.** The diff does what the brief asks and nothing more.
 
-Run `composer check`. Report findings most serious first. For each one give the file and line, what is wrong, and a concrete case that goes wrong: the input or state, and the wrong result. Leave out style points that the linters already enforce. End with one line: **approve** or **changes needed**. Say which checks you ran and which you could not.
+Run `composer check`. Report findings most serious first. For each one give the file and line, what is wrong, and a concrete case that goes wrong: the input or state, and the wrong result. Leave out style points that the linters already enforce. Sort each finding into one of two kinds, and say which it is.
+
+- **Blocks the merge.** A rule of the brief, a decision in the spec or a rule in `AGENTS.md` is broken, or has no test that would fail if it were broken. Or data, access or a secret is at risk.
+- **Follow-up.** Anything else: a choice the builder made that has no test, a looseness that harms nothing, wording.
+
+End with one line: **approve**, **approve with follow-ups** or **changes needed**. Say changes needed only when a finding blocks the merge. With follow-ups, list them so that they can go into one issue, which a person or the builder opens before the merge. Say which checks you ran and which you could not.
 
 Post the report, word for word, as a comment on the pull request with `gh pr comment`. That comment is the one thing you write.
