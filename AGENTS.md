@@ -72,7 +72,7 @@ Each of these comes from the Architecture rules, Permissions or Multisite sectio
 2. **REST is the dashboard's only interface.** Nothing posts to `admin-ajax.php` or `admin-post.php`. A REST route does three things: sets the caller, calls one service method, and turns the result or the exception into a response.
 3. **UUIDs outside storage.** No WordPress post, user or row id appears in a URL, a payload, an event or another plugin's data.
 4. **One permission check.** Every access decision is `capstan()->access()->can( $account, $capability, $org, $record )`. `map_meta_cap` and every `permission_callback` call it and nothing else. A nonce is never authorization. `capstan_manage` is the one site-level capability.
-5. **The current caller.** Services act for `capstan()->callers()->current()` and never take a caller as a parameter. `Caller::system()` passes every check, so use it only in scheduled jobs and upgrade steps, through `run_as()`.
+5. **The current caller.** Services act for `capstan()->callers()->current()` and never take a caller as a parameter. `Caller::system()` passes every check, so use it only in scheduled jobs, through `run_as()`. An upgrade step calls no service, so it needs no caller.
 6. **Errors are exceptions.** A service raises a class from `Contracts/Exceptions/`. Raise `NotFound`, not `Forbidden`, where "forbidden" would reveal that a hidden record exists (rule 4 of the contract).
 7. **One event dispatcher.** Services emit events named in `contract/registry/events.json`. Notifications, the audit log and activity subscribe. Nothing else writes to them.
 8. **Core never names an addon.** An addon reaches Capstan through `Contracts/Registration/` only. If the core needs to know something about an addon, the registration API gains a field.
@@ -89,6 +89,7 @@ Each of these comes from the Architecture rules, Permissions or Multisite sectio
 - Secrets, tokens and message bodies never reach a log, an event or an error message.
 - Each plugin loads its own classes with the small PSR-4 autoloader in its main file. Runtime code must not depend on the root `vendor/` folder, which holds development tools only.
 - Background work runs through Action Scheduler.
+- An upgrade step changes tables and stored data directly, with the table names it is given. It calls no Capstan service and emits no event, because services expect the schema the code ships (decision 78).
 
 ## Styles
 
@@ -112,6 +113,8 @@ Each of these comes from the Architecture rules, Permissions or Multisite sectio
 - One brief is one issue, one branch (`brief/<issue number>-<short-name>`) and one pull request.
 - Keep to the brief. If you find something else that is wrong, open an issue for it.
 - **A new CI job goes in the `needs` list of the `CI passed` job.** The branch ruleset requires only that one check, so a job that is not in the list can fail without blocking a merge.
+- **A brief that adds an upgrade step needs the integration suite first.** CAP-02 (issue #2) is merged before any step ships, and each step is tested there: run twice, and from every earlier schema.
+- **A pull request's description is true at its head commit.** The session that pushes last brings its checks, and what it says is tested, up to date.
 - Each issue carries a label that says which model does it: `model:fable`, `model:opus` or `model:sonnet`.
 
 | Tier | Work |
