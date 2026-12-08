@@ -40,3 +40,17 @@ spl_autoload_register(
 		}
 	}
 );
+
+/**
+ * The entry point to Capstan's services.
+ *
+ * Addons, dashboard sections and admin screens reach Capstan only through this.
+ */
+function capstan(): Capstan\Contracts\Capstan {
+	return Capstan\Plugin::instance()->capstan();
+}
+
+/*
+ * On each site's own requests: run the upgrade steps the site is missing, then let addons announce themselves.
+ */
+add_action( 'plugins_loaded', array( Capstan\Plugin::instance(), 'boot' ) );
