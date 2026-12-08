@@ -127,6 +127,25 @@ final class ChooserTest extends TestCase {
 	}
 
 	/**
+	 * Decision 75: the driver, and not the upgrader, says whether the data is in the site's own
+	 * database. The local driver says it is.
+	 */
+	public function test_the_local_driver_says_it_uses_the_sites_database(): void {
+		$this->assertTrue( Chooser::for_mode( 'local', new Registrations() )->uses_site_database() );
+	}
+
+	/**
+	 * Decision 75: under any mode but local, the driver says the data is not in the site's database,
+	 * so no upgrade step runs there.
+	 *
+	 * @dataProvider other_modes
+	 * @param mixed $mode The stored mode.
+	 */
+	public function test_a_mode_other_than_local_says_it_does_not_use_the_sites_database( mixed $mode ): void {
+		$this->assertFalse( Chooser::for_mode( $mode, new Registrations() )->uses_site_database() );
+	}
+
+	/**
 	 * A mode that is not local never falls back to the local driver.
 	 *
 	 * @dataProvider other_modes

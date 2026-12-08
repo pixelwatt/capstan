@@ -12,25 +12,32 @@ namespace Capstan\Tests\Support;
 use Capstan\Upgrade\VersionStore;
 
 /**
- * A schema version kept in memory.
+ * A schema version kept in memory, which two upgraders can share as two requests share a database.
  *
- * It can show a stale version to read(), as a cache would, and can refuse to store a version.
+ * It can show a stale version to read(), as a cache would, and can refuse a move.
  */
 final class MemoryVersionStore implements VersionStore {
 
 	/**
-	 * Every version written, in order.
+	 * Every version the store has held, in order, starting with the first.
 	 *
 	 * @var list<int>
 	 */
-	public array $writes = array();
+	public array $history;
 
 	/**
-	 * Whether the next write raises, as a database that went away would.
+	 * Every move asked for, as the version it was asked to move from, whether or not it applied.
+	 *
+	 * @var list<int>
+	 */
+	public array $asked = array();
+
+	/**
+	 * Whether the next move raises, as a database that went away would.
 	 *
 	 * @var bool
 	 */
-	public bool $fail_next_write = false;
+	public bool $fail_next_advance = false;
 
 	/**
 	 * Constructor.
@@ -39,6 +46,7 @@ final class MemoryVersionStore implements VersionStore {
 	 * @param int|null $cached What read() shows, when it differs from what is stored.
 	 */
 	public function __construct( public int $stored = 0, public ?int $cached = null ) {
+		$this->history = array( $stored );
 	}
 
 	/**
@@ -56,18 +64,23 @@ final class MemoryVersionStore implements VersionStore {
 	}
 
 	/**
-	 * Stores the version.
+	 * Moves the version from $from to $from + 1, if it is still $from.
 	 *
-	 * @param int $version The version.
+	 * @param int $from The version before the step that finished.
 	 * @throws \RuntimeException When told to fail.
 	 */
-	public function write( int $version ): void {
-		if ( $this->fail_next_write ) {
-			$this->fail_next_write = false;
+	public function advance( int $from ): bool {
+		$this->asked[] = $from;
+		if ( $this->fail_next_advance ) {
+			$this->fail_next_advance = false;
 			throw new \RuntimeException( 'The version could not be stored.' );
 		}
-		$this->stored   = $version;
-		$this->cached   = null;
-		$this->writes[] = $version;
+		if ( $this->stored !== $from ) {
+			return false;
+		}
+		$this->stored    = $from + 1;
+		$this->cached    = null;
+		$this->history[] = $this->stored;
+		return true;
 	}
 }

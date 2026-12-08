@@ -9,8 +9,8 @@ declare( strict_types=1 );
 
 namespace Capstan\Tests\Unit\Source;
 
-use Capstan\Driver\Chooser;
-use Capstan\Registration\Registrations;
+use Capstan\Driver\NotBuilt;
+use Capstan\Upgrade\SchemaNotCurrent;
 use Capstan\Tests\Support\Source;
 use PHPUnit\Framework\TestCase;
 
@@ -28,7 +28,7 @@ final class PluginLoadTest extends TestCase {
 	 * Loads the plugin in a new process and reports what happened.
 	 *
 	 * @param array<string, mixed> $options The site's options, by name.
-	 * @return array{entry: string, missing: list<string>, vendor: list<string>, error: string}
+	 * @return array{entry: string, is_driver: bool, refusal: string, refusal_message: string, missing: list<string>, vendor: list<string>, error: string}
 	 */
 	private function load( array $options ): array {
 		$root   = Source::root();
@@ -43,7 +43,7 @@ function get_option( $name, $fallback = false ) {
 	global $options;
 	return array_key_exists( $name, $options ) ? $options[ $name ] : $fallback;
 }
-$report = array( 'entry' => '', 'missing' => array(), 'vendor' => array(), 'error' => '' );
+$report = array( 'entry' => '', 'is_driver' => false, 'refusal' => '', 'refusal_message' => '', 'missing' => array(), 'vendor' => array(), 'error' => '' );
 try {
 	require $root . '/plugins/capstan/capstan.php';
 	$files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $root . '/plugins/capstan/src', FilesystemIterator::SKIP_DOTS ) );
@@ -53,7 +53,14 @@ try {
 			$report['missing'][] = $name;
 		}
 	}
-	$report['entry'] = get_class( capstan() );
+	$report['entry']     = get_class( capstan() );
+	$report['is_driver'] = capstan() instanceof Capstan\Driver\Driver;
+	try {
+		capstan()->orgs();
+	} catch ( Throwable $refused ) {
+		$report['refusal']         = get_class( $refused );
+		$report['refusal_message'] = $refused->getMessage();
+	}
 } catch ( Throwable $error ) {
 	$report['error'] = get_class( $error ) . ': ' . $error->getMessage();
 }
@@ -85,7 +92,7 @@ PHP;
 		/**
 		 * What the process reported.
 		 *
-		 * @var array{entry: string, missing: list<string>, vendor: list<string>, error: string} $report
+		 * @var array{entry: string, is_driver: bool, refusal: string, refusal_message: string, missing: list<string>, vendor: list<string>, error: string} $report
 		 */
 		return $report;
 	}
@@ -102,23 +109,41 @@ PHP;
 	}
 
 	/**
-	 * An unset mode means local.
+	 * An unset mode means local. Before the plugins have loaded, the local driver refuses each service
+	 * because the schema is not checked yet (decision 74), which only a driver that keeps its data in
+	 * the site's database does.
 	 */
 	public function test_an_unset_mode_means_local(): void {
-		$report = $this->load( array() );
+		$unset = $this->load( array() );
+		$local = $this->load( array( 'capstan_data_mode' => 'local' ) );
 
-		$this->assertSame( '', $report['error'] );
-		$this->assertSame( get_class( Chooser::for_mode( 'local', new Registrations() ) ), $report['entry'] );
+		$this->assertSame( '', $unset['error'] );
+		$this->assertSame( SchemaNotCurrent::class, $unset['refusal'] );
+		$this->assertSame( $local['refusal'], $unset['refusal'] );
 	}
 
 	/**
-	 * The mode stored for the site chooses the driver.
+	 * The mode stored for the site chooses the driver. Remote is refused as not built, and never as local.
 	 */
 	public function test_the_mode_stored_for_the_site_chooses_the_driver(): void {
 		$local  = $this->load( array( 'capstan_data_mode' => 'local' ) );
 		$remote = $this->load( array( 'capstan_data_mode' => 'remote' ) );
 
-		$this->assertSame( get_class( Chooser::for_mode( 'local', new Registrations() ) ), $local['entry'] );
-		$this->assertSame( get_class( Chooser::for_mode( 'remote', new Registrations() ) ), $remote['entry'] );
+		$this->assertSame( SchemaNotCurrent::class, $local['refusal'] );
+		$this->assertSame( NotBuilt::class, $remote['refusal'] );
+		$this->assertStringContainsStringIgnoringCase( 'remote', $remote['refusal_message'] );
+	}
+
+	/**
+	 * Architecture rule 11: what capstan() hands out is the entry point and nothing more, so it says
+	 * nothing of where the data lives. It is the same class whatever the mode.
+	 */
+	public function test_the_entry_point_does_not_expose_the_driver(): void {
+		$local  = $this->load( array( 'capstan_data_mode' => 'local' ) );
+		$remote = $this->load( array( 'capstan_data_mode' => 'remote' ) );
+
+		$this->assertFalse( $local['is_driver'] );
+		$this->assertFalse( $remote['is_driver'] );
+		$this->assertSame( $local['entry'], $remote['entry'] );
 	}
 }

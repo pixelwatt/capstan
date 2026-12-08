@@ -27,4 +27,11 @@ final class Journal {
 	 * @var array<int, true>
 	 */
 	public array $done = array();
+
+	/**
+	 * The number of each step that finished, in the order they finished, across every request.
+	 *
+	 * @var list<int>
+	 */
+	public array $finished = array();
 }

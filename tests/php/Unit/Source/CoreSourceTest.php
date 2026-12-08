@@ -82,9 +82,40 @@ final class CoreSourceTest extends TestCase {
 	 * @param string $name   Something that would name it.
 	 */
 	public function test_the_core_names_no_addon( string $folder, string $name ): void {
-		$pattern = '/(?<![a-z0-9])' . preg_quote( $name, '/' ) . '(?![a-z0-9])/i';
+		$this->assertSame( array(), $this->files_matching( 'plugins/capstan', self::pattern_for( $name ) ), 'The core names the addon in ' . $folder . '.' );
+	}
 
-		$this->assertSame( array(), $this->files_matching( 'plugins/capstan', $pattern ), 'The core names the addon in ' . $folder . '.' );
+	/**
+	 * The pattern that finds a name in code.
+	 *
+	 * A name must not be part of a longer word, so "helm" does not match "helmet". A namespace, such
+	 * as Capstan\Events\, ends in a separator and is followed by a class name, so nothing is required
+	 * after it. Its separators match however many backslashes a string literal spells them with.
+	 *
+	 * @param string $name Something that would name an addon.
+	 */
+	private static function pattern_for( string $name ): string {
+		$parts   = array_map( static fn( string $part ): string => preg_quote( $part, '/' ), explode( '\\', $name ) );
+		$pattern = implode( '\\\\+', $parts );
+		$after   = str_ends_with( $name, '\\' ) ? '' : '(?![a-z0-9_])';
+
+		return '/(?<![a-z0-9_])' . $pattern . $after . '/i';
+	}
+
+	/**
+	 * Review finding 5 on pull request 15: an addon's namespace followed by a class name is found,
+	 * as a use statement, as a fully qualified call, and spelled inside a string.
+	 */
+	public function test_a_namespace_followed_by_a_class_name_is_found(): void {
+		$events = self::pattern_for( 'Capstan\\Events\\' );
+		$test   = self::pattern_for( 'Capstan\\TestAddon\\' );
+		$helm   = self::pattern_for( 'helm' );
+
+		$this->assertMatchesRegularExpression( $events, 'use Capstan\\Events\\Feed;' );
+		$this->assertMatchesRegularExpression( $test, '\\Capstan\\TestAddon\\Reset::run();' );
+		$this->assertMatchesRegularExpression( $events, "class_exists( 'Capstan\\\\Events\\\\Feed' );" );
+		$this->assertDoesNotMatchRegularExpression( $events, 'use Capstan\\EventsBus\\Feed;' );
+		$this->assertDoesNotMatchRegularExpression( $helm, '$helmet = 1;' );
 	}
 
 	/**

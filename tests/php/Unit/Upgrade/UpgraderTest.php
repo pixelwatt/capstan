@@ -10,19 +10,35 @@ declare( strict_types=1 );
 namespace Capstan\Tests\Unit\Upgrade;
 
 use Capstan\Storage\Tables;
+use Capstan\Tests\Support\FixedClock;
 use Capstan\Tests\Support\Journal;
+use Capstan\Tests\Support\LockRow;
+use Capstan\Tests\Support\MemoryFailureStore;
 use Capstan\Tests\Support\MemoryLock;
 use Capstan\Tests\Support\MemoryVersionStore;
 use Capstan\Tests\Support\RecordingStep;
+use Capstan\Upgrade\Failure;
 use Capstan\Upgrade\Outcome;
 use Capstan\Upgrade\Upgrader;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Schema versions and upgrades, in capstan-core.md: numbered steps run in order, each once, and a
- * step that fails stops the run and leaves the stored version where it was.
+ * Schema versions and upgrades, in capstan-core.md, with decision 72 and the review of pull request 15.
+ *
+ * Each call to request() is one request to the site. Requests share the site's version, its lock and
+ * what it remembers of a failure, as requests share a database.
  */
 final class UpgraderTest extends TestCase {
+
+	/**
+	 * Fifteen minutes, in seconds (decision 72).
+	 */
+	private const FIFTEEN_MINUTES = 900;
+
+	/**
+	 * The time the first request runs.
+	 */
+	private const T0 = 1_800_000_000;
 
 	/**
 	 * What the steps did.
@@ -32,10 +48,34 @@ final class UpgraderTest extends TestCase {
 	private Journal $journal;
 
 	/**
-	 * Sets up an empty journal.
+	 * The site's lock.
+	 *
+	 * @var LockRow
+	 */
+	private LockRow $row;
+
+	/**
+	 * What the site remembers of a failure.
+	 *
+	 * @var MemoryFailureStore
+	 */
+	private MemoryFailureStore $failures;
+
+	/**
+	 * The time.
+	 *
+	 * @var FixedClock
+	 */
+	private FixedClock $clock;
+
+	/**
+	 * Sets up an empty site.
 	 */
 	protected function setUp(): void {
-		$this->journal = new Journal();
+		$this->journal  = new Journal();
+		$this->row      = new LockRow();
+		$this->failures = new MemoryFailureStore();
+		$this->clock    = new FixedClock( self::T0 );
 	}
 
 	/**
@@ -53,14 +93,21 @@ final class UpgraderTest extends TestCase {
 	}
 
 	/**
-	 * An upgrader over the given steps.
+	 * An upgrader for one request to the site, with a hold on the lock of its own.
 	 *
 	 * @param array<int, RecordingStep> $steps    The steps.
 	 * @param MemoryVersionStore        $versions The site's version.
-	 * @param MemoryLock|null           $lock     The site's lock.
+	 * @param MemoryLock|null           $lock     This request's hold on the lock, when the test needs to see it.
 	 */
-	private function upgrader( array $steps, MemoryVersionStore $versions, ?MemoryLock $lock = null ): Upgrader {
-		return new Upgrader( $steps, $versions, $lock ?? new MemoryLock(), new Tables( 'wp_' ) );
+	private function request( array $steps, MemoryVersionStore $versions, ?MemoryLock $lock = null ): Upgrader {
+		return new Upgrader(
+			$steps,
+			$versions,
+			$lock ?? new MemoryLock( $this->row, $this->clock ),
+			$this->failures,
+			new Tables( 'wp_' ),
+			$this->clock
+		);
 	}
 
 	/**
@@ -69,11 +116,25 @@ final class UpgraderTest extends TestCase {
 	public function test_steps_run_in_the_order_of_their_numbers(): void {
 		$versions = new MemoryVersionStore( 0 );
 
-		$outcome = $this->upgrader( $this->steps( 3 ), $versions )->run();
+		$outcome = $this->request( $this->steps( 3 ), $versions )->run();
 
 		$this->assertSame( array( 1, 2, 3 ), $this->journal->runs );
 		$this->assertSame( Outcome::UPGRADED, $outcome->state );
+		$this->assertTrue( $outcome->is_current() );
 		$this->assertSame( 3, $versions->stored );
+	}
+
+	/**
+	 * Review finding 1: the version moves from N-1 to N after step N, one step at a time, and only by
+	 * the conditional move.
+	 */
+	public function test_the_version_moves_one_step_at_a_time_from_the_number_before(): void {
+		$versions = new MemoryVersionStore( 0 );
+
+		$this->request( $this->steps( 3 ), $versions )->run();
+
+		$this->assertSame( array( 0, 1, 2 ), $versions->asked );
+		$this->assertSame( array( 0, 1, 2, 3 ), $versions->history );
 	}
 
 	/**
@@ -83,11 +144,12 @@ final class UpgraderTest extends TestCase {
 		$versions = new MemoryVersionStore( 0 );
 		$steps    = $this->steps( 3 );
 
-		$this->upgrader( $steps, $versions )->run();
-		$second = $this->upgrader( $steps, $versions )->run();
+		$this->request( $steps, $versions )->run();
+		$second = $this->request( $steps, $versions )->run();
 
 		$this->assertSame( array( 1, 2, 3 ), $this->journal->runs );
 		$this->assertSame( Outcome::CURRENT, $second->state );
+		$this->assertTrue( $second->is_current() );
 		$this->assertSame( 3, $versions->stored );
 	}
 
@@ -97,7 +159,7 @@ final class UpgraderTest extends TestCase {
 	public function test_only_the_missing_steps_run(): void {
 		$versions = new MemoryVersionStore( 2 );
 
-		$this->upgrader( $this->steps( 4 ), $versions )->run();
+		$this->request( $this->steps( 4 ), $versions )->run();
 
 		$this->assertSame( array( 3, 4 ), $this->journal->runs );
 		$this->assertSame( 4, $versions->stored );
@@ -107,8 +169,8 @@ final class UpgraderTest extends TestCase {
 	 * The shipped version is the number of the last step.
 	 */
 	public function test_the_shipped_version_is_the_number_of_the_last_step(): void {
-		$this->assertSame( 4, $this->upgrader( $this->steps( 4 ), new MemoryVersionStore() )->shipped() );
-		$this->assertSame( 0, $this->upgrader( array(), new MemoryVersionStore() )->shipped() );
+		$this->assertSame( 4, $this->request( $this->steps( 4 ), new MemoryVersionStore() )->shipped() );
+		$this->assertSame( 0, $this->request( array(), new MemoryVersionStore() )->shipped() );
 	}
 
 	/**
@@ -118,11 +180,12 @@ final class UpgraderTest extends TestCase {
 		$steps           = $this->steps( 3 );
 		$steps[2]->fails = true;
 
-		$outcome = $this->upgrader( $steps, new MemoryVersionStore( 0 ) )->run();
+		$outcome = $this->request( $steps, new MemoryVersionStore( 0 ) )->run();
 
 		$this->assertSame( array( 1, 2 ), $this->journal->runs, 'Step 3 must not run after step 2 failed.' );
 		$this->assertSame( Outcome::FAILED, $outcome->state );
-		$this->assertSame( 2, $outcome->failed_step );
+		$this->assertFalse( $outcome->is_current() );
+		$this->assertSame( 2, $outcome->failure?->step );
 	}
 
 	/**
@@ -133,42 +196,21 @@ final class UpgraderTest extends TestCase {
 		$steps[2]->fails = true;
 		$versions        = new MemoryVersionStore( 0 );
 
-		$this->upgrader( $steps, $versions )->run();
+		$this->request( $steps, $versions )->run();
 
-		$this->assertLessThan( 2, $versions->stored );
-		foreach ( $versions->writes as $written ) {
-			$this->assertLessThan( 2, $written, 'No version at or past the failed step may be stored, even for a moment.' );
-		}
+		$this->assertSame( array( 0, 1 ), $versions->history, 'No version at or past the failed step may be stored, even for a moment.' );
 	}
 
 	/**
-	 * A failing step is reported not raised so the site still loads.
+	 * A failing step is reported and not raised, so the site still loads.
 	 */
 	public function test_a_failing_step_is_reported_not_raised_so_the_site_still_loads(): void {
 		$steps           = $this->steps( 1 );
 		$steps[1]->fails = true;
 
-		$outcome = $this->upgrader( $steps, new MemoryVersionStore( 0 ) )->run();
+		$outcome = $this->request( $steps, new MemoryVersionStore( 0 ) )->run();
 
-		$this->assertSame( Outcome::FAILED, $outcome->state, 'The admin notice is drawn from a failed outcome.' );
-	}
-
-	/**
-	 * A failed step is tried again on the next load.
-	 */
-	public function test_a_failed_step_is_tried_again_on_the_next_load(): void {
-		$steps           = $this->steps( 3 );
-		$versions        = new MemoryVersionStore( 0 );
-		$lock            = new MemoryLock();
-		$steps[2]->fails = true;
-		$this->upgrader( $steps, $versions, $lock )->run();
-
-		$steps[2]->fails = false;
-		$outcome         = $this->upgrader( $steps, $versions, $lock )->run();
-
-		$this->assertSame( Outcome::UPGRADED, $outcome->state );
-		$this->assertSame( 3, $versions->stored );
-		$this->assertSame( array( 1, 2, 3 ), array_keys( $this->journal->done ) );
+		$this->assertSame( Outcome::FAILED, $outcome->state );
 	}
 
 	/**
@@ -177,42 +219,34 @@ final class UpgraderTest extends TestCase {
 	public function test_a_failed_run_leaves_the_site_unlocked(): void {
 		$steps           = $this->steps( 1 );
 		$steps[1]->fails = true;
-		$lock            = new MemoryLock();
 
-		$this->upgrader( $steps, new MemoryVersionStore( 0 ), $lock )->run();
+		$this->request( $steps, new MemoryVersionStore( 0 ) )->run();
 
-		$this->assertFalse( $lock->held, 'A held lock would keep the next load from trying the step again.' );
+		$this->assertNull( $this->row->holder, 'A held lock would keep the next attempt from starting.' );
 	}
 
 	/**
-	 * A step whose version was not stored is run again and not skipped.
+	 * A run that finished leaves the site unlocked.
 	 */
-	public function test_a_step_whose_version_was_not_stored_is_run_again_and_not_skipped(): void {
-		$steps                     = $this->steps( 2 );
-		$versions                  = new MemoryVersionStore( 0 );
-		$versions->fail_next_write = true;
+	public function test_a_finished_run_leaves_the_site_unlocked(): void {
+		$this->request( $this->steps( 2 ), new MemoryVersionStore( 0 ) )->run();
 
-		$first = $this->upgrader( $steps, $versions )->run();
-		$this->assertSame( Outcome::FAILED, $first->state );
-		$this->assertSame( 0, $versions->stored );
-
-		$this->upgrader( $steps, $versions )->run();
-
-		$this->assertSame( array( 1, 1, 2 ), $this->journal->runs, 'Step 1 runs a second time, which is why a step must be safe to run again.' );
-		$this->assertSame( 2, $versions->stored );
+		$this->assertNull( $this->row->holder );
 	}
 
 	/**
 	 * A site locked by another request runs no step.
 	 */
 	public function test_a_site_locked_by_another_request_runs_no_step(): void {
-		$versions = new MemoryVersionStore( 0 );
+		$this->row = LockRow::held_elsewhere( 1, self::T0 );
+		$versions  = new MemoryVersionStore( 0 );
 
-		$outcome = $this->upgrader( $this->steps( 2 ), $versions, new MemoryLock( true ) )->run();
+		$outcome = $this->request( $this->steps( 2 ), $versions )->run();
 
 		$this->assertSame( array(), $this->journal->runs );
 		$this->assertSame( Outcome::BUSY, $outcome->state );
-		$this->assertSame( 0, $versions->stored );
+		$this->assertFalse( $outcome->is_current() );
+		$this->assertSame( array( 0 ), $versions->history );
 	}
 
 	/**
@@ -221,23 +255,92 @@ final class UpgraderTest extends TestCase {
 	public function test_a_stale_version_does_not_run_steps_another_request_has_finished(): void {
 		$versions = new MemoryVersionStore( 2, 0 );
 
-		$this->upgrader( $this->steps( 2 ), $versions )->run();
+		$this->request( $this->steps( 2 ), $versions )->run();
 
 		$this->assertSame( array(), $this->journal->runs );
 		$this->assertSame( 2, $versions->stored );
 	}
 
 	/**
-	 * A site ahead of this copy runs nothing and keeps its version.
+	 * Review finding 1: when the conditional move does not apply, another request has moved the
+	 * version. This request stops, reports busy, and runs nothing more.
+	 */
+	public function test_a_move_that_does_not_apply_stops_the_run_and_reports_busy(): void {
+		$versions         = new MemoryVersionStore( 0 );
+		$steps            = $this->steps( 3 );
+		$steps[1]->during = static function () use ( $versions ): void {
+			$versions->stored    = 1;
+			$versions->history[] = 1;
+		};
+
+		$outcome = $this->request( $steps, $versions )->run();
+
+		$this->assertSame( Outcome::BUSY, $outcome->state );
+		$this->assertSame( array( 1 ), $this->journal->runs, 'Nothing more runs once the move did not apply.' );
+		$this->assertSame( array( 0, 1 ), $versions->history, 'The version is never written outside the conditional move.' );
+	}
+
+	/**
+	 * A request whose lock was taken over between two steps starts no further step.
+	 */
+	public function test_a_request_whose_lock_was_taken_over_starts_no_further_step(): void {
+		$versions         = new MemoryVersionStore( 0 );
+		$steps            = $this->steps( 3 );
+		$row              = $this->row;
+		$clock            = $this->clock;
+		$steps[1]->during = static function () use ( $row, $clock ): void {
+			$row->abandoned = true;
+			( new MemoryLock( $row, $clock ) )->acquire();
+		};
+
+		$outcome = $this->request( $steps, $versions )->run();
+
+		$this->assertSame( array( 1 ), $this->journal->runs );
+		$this->assertFalse( $outcome->is_current() );
+		$this->assertLessThanOrEqual( 1, $versions->stored );
+	}
+
+	/**
+	 * Round two, item 3: a second request takes the lock over while the first is inside a step, and
+	 * finishes the upgrade. The first must not move the version back, and must start no step after
+	 * the second has finished a later one.
+	 */
+	public function test_a_lock_lost_inside_a_step_never_moves_the_version_back_or_reruns_a_later_step(): void {
+		$versions = new MemoryVersionStore( 0 );
+		$steps    = $this->steps( 3 );
+		$second   = array();
+
+		$steps[2]->during = function () use ( $steps, $versions, &$second ): void {
+			// The first request is inside step 2 when the second finds its lock left too long, as if it had died.
+			$this->clock->time   += self::FIFTEEN_MINUTES + 60;
+			$this->row->abandoned = true;
+			for ( $request = 0; $request < 3 && $versions->stored < 3; $request++ ) {
+				$second[] = $this->request( $steps, $versions )->run();
+			}
+		};
+
+		$first = $this->request( $steps, $versions )->run();
+
+		$this->assertNotSame( array(), $second );
+		$this->assertSame( 3, $versions->stored, 'The second request finished the upgrade.' );
+		$this->assertSame( array( 0, 1, 2, 3 ), $versions->history, 'The version only ever moved forward, one step at a time.' );
+		$this->assertSame( array( 1, 2, 2, 3 ), $this->journal->runs, 'The first request started nothing after the second finished step 3.' );
+		$this->assertSame( Outcome::BUSY, $first->state );
+		$this->assertNull( $this->failures->stored, 'The upgrade finished, so no failure is remembered.' );
+	}
+
+	/**
+	 * A site ahead of this copy runs nothing and keeps its version (decision 73).
 	 */
 	public function test_a_site_ahead_of_this_copy_runs_nothing_and_keeps_its_version(): void {
 		$versions = new MemoryVersionStore( 5 );
 
-		$outcome = $this->upgrader( $this->steps( 3 ), $versions )->run();
+		$outcome = $this->request( $this->steps( 3 ), $versions )->run();
 
 		$this->assertSame( array(), $this->journal->runs );
-		$this->assertSame( array(), $versions->writes );
+		$this->assertSame( array(), $versions->asked );
 		$this->assertSame( Outcome::AHEAD, $outcome->state );
+		$this->assertFalse( $outcome->is_current() );
 	}
 
 	/**
@@ -248,7 +351,7 @@ final class UpgraderTest extends TestCase {
 		unset( $steps[2] );
 
 		$this->expectException( \InvalidArgumentException::class );
-		$this->upgrader( $steps, new MemoryVersionStore() );
+		$this->request( $steps, new MemoryVersionStore() );
 	}
 
 	/**
@@ -256,7 +359,7 @@ final class UpgraderTest extends TestCase {
 	 */
 	public function test_steps_that_do_not_start_at_one_are_refused(): void {
 		$this->expectException( \InvalidArgumentException::class );
-		$this->upgrader( array( 2 => new RecordingStep( 2, $this->journal ) ), new MemoryVersionStore() );
+		$this->request( array( 2 => new RecordingStep( 2, $this->journal ) ), new MemoryVersionStore() );
 	}
 
 	/**
@@ -266,7 +369,7 @@ final class UpgraderTest extends TestCase {
 		$steps = $this->steps( 2 );
 
 		try {
-			$this->upgrader(
+			$this->request(
 				array(
 					2 => $steps[2],
 					1 => $steps[1],
@@ -279,5 +382,205 @@ final class UpgraderTest extends TestCase {
 		}
 
 		$this->assertSame( array( 1, 2 ), $this->journal->runs );
+	}
+
+	/**
+	 * Decision 72: a failed step is remembered, with its number and the time.
+	 */
+	public function test_a_failed_step_is_remembered_with_its_number_and_the_time(): void {
+		$steps           = $this->steps( 3 );
+		$steps[2]->fails = true;
+
+		$this->request( $steps, new MemoryVersionStore( 0 ) )->run();
+
+		$this->assertNotNull( $this->failures->stored );
+		$this->assertSame( 2, $this->failures->stored->step );
+		$this->assertSame( self::T0, $this->failures->stored->at );
+	}
+
+	/**
+	 * Decision 72: what is remembered is the step's number and the time, and nothing that could hold
+	 * the error's message.
+	 */
+	public function test_what_is_remembered_holds_no_error_message(): void {
+		$names = array_map(
+			static fn( \ReflectionProperty $property ): string => $property->getName(),
+			( new \ReflectionClass( Failure::class ) )->getProperties()
+		);
+
+		$this->assertSame( array( 'step', 'at' ), $names );
+	}
+
+	/**
+	 * Decision 72: a step whose version could not be stored has failed, and is run again on a later
+	 * attempt rather than skipped.
+	 */
+	public function test_a_step_whose_version_was_not_stored_has_failed_and_runs_again_later(): void {
+		$steps                       = $this->steps( 2 );
+		$versions                    = new MemoryVersionStore( 0 );
+		$versions->fail_next_advance = true;
+
+		$first = $this->request( $steps, $versions )->run();
+
+		$this->assertSame( Outcome::FAILED, $first->state );
+		$this->assertSame( 0, $versions->stored );
+		$this->assertSame( 1, $this->failures->stored?->step );
+
+		$this->clock->time += self::FIFTEEN_MINUTES;
+		$this->request( $steps, $versions )->run();
+
+		$this->assertSame( array( 1, 1, 2 ), $this->journal->runs, 'Step 1 runs a second time, which is why a step must be safe to run again.' );
+		$this->assertSame( 2, $versions->stored );
+	}
+
+	/**
+	 * Decision 72: the failure is still known on the next request, which runs nothing and does not
+	 * take the lock while it is too soon to try again.
+	 */
+	public function test_the_next_request_knows_of_the_failure_and_runs_nothing_inside_fifteen_minutes(): void {
+		$steps           = $this->steps( 3 );
+		$versions        = new MemoryVersionStore( 0 );
+		$steps[2]->fails = true;
+		$this->request( $steps, $versions )->run();
+		$steps[2]->fails = false;
+		$runs            = $this->journal->runs;
+		$taken           = $this->row->taken;
+
+		foreach ( array( 1, 60, self::FIFTEEN_MINUTES - 1 ) as $later ) {
+			$this->clock->time = self::T0 + $later;
+
+			$outcome = $this->request( $steps, $versions )->run();
+
+			$this->assertSame( Outcome::WAITING, $outcome->state, $later . ' seconds after the failure.' );
+			$this->assertFalse( $outcome->is_current() );
+			$this->assertSame( 2, $outcome->failure?->step, 'The outcome carries what is remembered, for the notice.' );
+		}
+
+		$this->assertSame( $runs, $this->journal->runs, 'No step is tried inside 15 minutes.' );
+		$this->assertSame( $taken, $this->row->taken, 'A request that is told to wait does not take the lock.' );
+		$this->assertSame( 1, $versions->stored );
+	}
+
+	/**
+	 * Decision 72: 15 minutes after the failed attempt the step is tried again, and its success
+	 * clears what was remembered.
+	 */
+	public function test_the_step_is_tried_again_after_fifteen_minutes_and_success_clears_the_failure(): void {
+		$steps           = $this->steps( 3 );
+		$versions        = new MemoryVersionStore( 0 );
+		$steps[2]->fails = true;
+		$this->request( $steps, $versions )->run();
+		$steps[2]->fails = false;
+
+		$this->clock->time = self::T0 + self::FIFTEEN_MINUTES;
+		$outcome           = $this->request( $steps, $versions )->run();
+
+		$this->assertSame( Outcome::UPGRADED, $outcome->state );
+		$this->assertSame( array( 1, 2, 2, 3 ), $this->journal->runs );
+		$this->assertSame( 3, $versions->stored );
+		$this->assertNull( $this->failures->stored, 'A success clears what was remembered.' );
+		$this->assertNull( $outcome->failure );
+	}
+
+	/**
+	 * Decision 72: a retry that fails again is remembered again, with the time of the new attempt.
+	 */
+	public function test_a_retry_that_fails_again_is_remembered_from_the_new_attempt(): void {
+		$steps           = $this->steps( 2 );
+		$versions        = new MemoryVersionStore( 0 );
+		$steps[2]->fails = true;
+		$this->request( $steps, $versions )->run();
+
+		$this->clock->time = self::T0 + self::FIFTEEN_MINUTES + 30;
+		$this->request( $steps, $versions )->run();
+
+		$this->assertSame( 2, $this->failures->stored?->step );
+		$this->assertSame( self::T0 + self::FIFTEEN_MINUTES + 30, $this->failures->stored->at );
+
+		$this->clock->time = self::T0 + self::FIFTEEN_MINUTES + 60;
+		$this->assertSame( Outcome::WAITING, $this->request( $steps, $versions )->run()->state, 'The 15 minutes count from the latest attempt.' );
+	}
+
+	/**
+	 * Decision 72: when a later step fails after the remembered one succeeded, the later one is what
+	 * is remembered.
+	 */
+	public function test_a_later_failure_replaces_the_one_remembered(): void {
+		$steps           = $this->steps( 3 );
+		$versions        = new MemoryVersionStore( 0 );
+		$steps[2]->fails = true;
+		$this->request( $steps, $versions )->run();
+
+		$steps[2]->fails   = false;
+		$steps[3]->fails   = true;
+		$this->clock->time = self::T0 + self::FIFTEEN_MINUTES;
+		$outcome           = $this->request( $steps, $versions )->run();
+
+		$this->assertSame( Outcome::FAILED, $outcome->state );
+		$this->assertSame( 3, $this->failures->stored?->step );
+		$this->assertSame( 2, $versions->stored );
+	}
+
+	/**
+	 * Decision 72: a run that died counts as failed. A lock left behind that names the step its
+	 * holder was starting is that step's failure, so the step is not started again inside 15 minutes
+	 * of when the dead run was last known to be at work.
+	 */
+	public function test_a_stale_lock_that_names_a_step_counts_as_that_steps_failure(): void {
+		$this->row = LockRow::held_elsewhere( 2, self::T0 - 100, true );
+		$versions  = new MemoryVersionStore( 1 );
+		$steps     = $this->steps( 3 );
+
+		$outcome = $this->request( $steps, $versions )->run();
+
+		$this->assertSame( array(), $this->journal->runs, 'The step the dead run was inside is not started again at once.' );
+		$this->assertFalse( $outcome->is_current() );
+		$this->assertSame( 2, $outcome->failure?->step );
+		$this->assertSame( 2, $this->failures->stored?->step, 'The failure is remembered for later requests and for the notice.' );
+		$this->assertSame( 1, $versions->stored );
+	}
+
+	/**
+	 * Decision 72: the step a dead run was inside is tried again once 15 minutes have passed.
+	 */
+	public function test_the_step_a_dead_run_was_inside_is_tried_again_after_fifteen_minutes(): void {
+		$this->row = LockRow::held_elsewhere( 2, self::T0 - 100, true );
+		$versions  = new MemoryVersionStore( 1 );
+		$steps     = $this->steps( 3 );
+		$this->request( $steps, $versions )->run();
+
+		$this->clock->time    = self::T0 + self::FIFTEEN_MINUTES;
+		$this->row->abandoned = true;
+		$outcome              = $this->request( $steps, $versions )->run();
+
+		$this->assertSame( Outcome::UPGRADED, $outcome->state );
+		$this->assertSame( array( 2, 3 ), $this->journal->runs );
+		$this->assertNull( $this->failures->stored );
+	}
+
+	/**
+	 * Decision 72: the notice stays until the step succeeds, so a request that finds another one
+	 * upgrading still carries what the site remembers.
+	 */
+	public function test_a_busy_request_still_carries_the_remembered_failure(): void {
+		$this->failures = new MemoryFailureStore( new Failure( 2, self::T0 - 2 * self::FIFTEEN_MINUTES ) );
+		$this->row      = LockRow::held_elsewhere( 2, self::T0 );
+
+		$outcome = $this->request( $this->steps( 3 ), new MemoryVersionStore( 1 ) )->run();
+
+		$this->assertSame( Outcome::BUSY, $outcome->state );
+		$this->assertSame( 2, $outcome->failure?->step );
+	}
+
+	/**
+	 * A remembered failure of a step that has since finished says nothing: the site is current.
+	 */
+	public function test_a_remembered_failure_of_a_finished_step_says_nothing(): void {
+		$this->failures = new MemoryFailureStore( new Failure( 2, self::T0 - 60 ) );
+
+		$outcome = $this->request( $this->steps( 3 ), new MemoryVersionStore( 3 ) )->run();
+
+		$this->assertTrue( $outcome->is_current() );
+		$this->assertSame( array(), $this->journal->runs );
 	}
 }

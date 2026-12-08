@@ -25,6 +25,20 @@ final class RecordingStep implements Step {
 	public bool $fails = false;
 
 	/**
+	 * What happens while the step is under way, after it started and before it finishes. Called once.
+	 *
+	 * @var (\Closure(): void)|null
+	 */
+	public ?\Closure $during = null;
+
+	/**
+	 * The message the step raises when it fails.
+	 *
+	 * @var string
+	 */
+	public string $message = 'The step failed.';
+
+	/**
 	 * Constructor.
 	 *
 	 * @param int     $number  The step's number.
@@ -41,9 +55,15 @@ final class RecordingStep implements Step {
 	 */
 	public function run( Tables $tables ): void {
 		$this->journal->runs[] = $this->number;
+		if ( null !== $this->during ) {
+			$during       = $this->during;
+			$this->during = null;
+			$during();
+		}
 		if ( $this->fails ) {
-			throw new \RuntimeException( 'The step failed.' );
+			throw new \RuntimeException( $this->message ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- A test's own message.
 		}
 		$this->journal->done[ $this->number ] = true;
+		$this->journal->finished[]            = $this->number;
 	}
 }

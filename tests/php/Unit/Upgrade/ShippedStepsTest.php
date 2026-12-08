@@ -10,6 +10,9 @@ declare( strict_types=1 );
 namespace Capstan\Tests\Unit\Upgrade;
 
 use Capstan\Storage\Tables;
+use Capstan\Tests\Support\FixedClock;
+use Capstan\Tests\Support\LockRow;
+use Capstan\Tests\Support\MemoryFailureStore;
 use Capstan\Tests\Support\MemoryLock;
 use Capstan\Tests\Support\MemoryVersionStore;
 use Capstan\Upgrade\Step;
@@ -36,7 +39,7 @@ final class ShippedStepsTest extends TestCase {
 	 * The runner accepts the shipped steps.
 	 */
 	public function test_the_runner_accepts_the_shipped_steps(): void {
-		$upgrader = new Upgrader( Steps::all(), new MemoryVersionStore(), new MemoryLock(), new Tables( 'wp_' ) );
+		$upgrader = new Upgrader( Steps::all(), new MemoryVersionStore(), new MemoryLock( new LockRow(), new FixedClock() ), new MemoryFailureStore(), new Tables( 'wp_' ), new FixedClock() );
 
 		$this->assertSame( count( Steps::all() ), $upgrader->shipped() );
 	}

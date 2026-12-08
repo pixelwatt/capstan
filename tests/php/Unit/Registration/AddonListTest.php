@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for the API version check on addons.
+ * Tests for the checks on an addon that announces itself.
  *
  * @package Capstan
  */
@@ -10,20 +10,67 @@ declare( strict_types=1 );
 namespace Capstan\Tests\Unit\Registration;
 
 use Capstan\Registration\AddonList;
+use Capstan\Registration\Refusal;
 use Capstan\Registration\Registrations;
 use Capstan\Tests\Support\FakeAddon;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Dependencies and versions, in capstan-core.md: an addon that needs a newer API version than
- * Capstan has is switched off. Settled on issue 1: switched off means register() is never called.
+ * Dependencies and versions, in capstan-core.md, with decisions 70, 71 and 77.
+ *
+ * The API version is a whole number and only ever a minimum. A declaration that is not a whole number
+ * is refused as unreadable, which is not the same refusal as needing a newer version. Names are
+ * unique. Switched off means register() is never called.
  */
 final class AddonListTest extends TestCase {
 
 	/**
-	 * An addon that needs a newer api version is never registered.
+	 * The reason the list gives for an addon, or null when it was accepted.
+	 *
+	 * @param AddonList $addons The list.
+	 * @param FakeAddon $addon  The addon.
 	 */
-	public function test_an_addon_that_needs_a_newer_api_version_is_never_registered(): void {
+	private function reason( AddonList $addons, FakeAddon $addon ): ?string {
+		foreach ( $addons->refusals() as $refusal ) {
+			if ( $refusal->addon === $addon ) {
+				return $refusal->reason;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Decision 70: an addon that asks for 1 runs on API 1.
+	 */
+	public function test_an_addon_that_asks_for_1_runs_on_api_1(): void {
+		$registry = new Registrations();
+		$list     = new AddonList( '1', $registry );
+		$addon    = new FakeAddon( '1' );
+
+		$list->add( $addon );
+
+		$this->assertSame( array( $registry ), $addon->registered_with, 'It registers once, with the registry.' );
+		$this->assertSame( array( $addon ), $list->accepted() );
+		$this->assertSame( array(), $list->refused() );
+	}
+
+	/**
+	 * Decision 70: the version only ever means a minimum, so an addon that asks for 1 runs on API 2.
+	 */
+	public function test_an_addon_that_asks_for_1_runs_on_api_2(): void {
+		$list  = new AddonList( '2', new Registrations() );
+		$addon = new FakeAddon( '1' );
+
+		$list->add( $addon );
+
+		$this->assertCount( 1, $addon->registered_with );
+		$this->assertSame( array( $addon ), $list->accepted() );
+	}
+
+	/**
+	 * Decision 70: an addon that asks for 2 on API 1 is switched off, as needing a newer version.
+	 */
+	public function test_an_addon_that_asks_for_2_on_api_1_is_refused_as_needing_a_newer_version(): void {
 		$list  = new AddonList( '1', new Registrations() );
 		$addon = new FakeAddon( '2' );
 
@@ -32,77 +79,95 @@ final class AddonListTest extends TestCase {
 		$this->assertSame( array(), $addon->registered_with );
 		$this->assertSame( array( $addon ), $list->refused(), 'A switched-off addon is kept, so that the notice can name it.' );
 		$this->assertSame( array(), $list->accepted() );
+		$this->assertSame( Refusal::NEEDS_NEWER, $this->reason( $list, $addon ) );
 	}
 
 	/**
-	 * An addon that needs the same api version registers once with the registry.
+	 * Whole numbers compare as numbers and not as text.
 	 */
-	public function test_an_addon_that_needs_the_same_api_version_registers_once_with_the_registry(): void {
-		$registry = new Registrations();
-		$list     = new AddonList( '1', $registry );
-		$addon    = new FakeAddon( '1' );
+	public function test_whole_numbers_compare_as_numbers_and_not_as_text(): void {
+		$list  = new AddonList( '10', new Registrations() );
+		$nine  = new FakeAddon( '9', 'nine' );
+		$elevn = new FakeAddon( '11', 'eleven' );
 
-		$list->add( $addon );
+		$list->add( $nine );
+		$list->add( $elevn );
 
-		$this->assertCount( 1, $addon->registered_with );
-		$this->assertSame( $registry, $addon->registered_with[0] );
-		$this->assertSame( array( $addon ), $list->accepted() );
-		$this->assertSame( array(), $list->refused() );
+		$this->assertSame( array( $nine ), $list->accepted() );
+		$this->assertSame( Refusal::NEEDS_NEWER, $this->reason( $list, $elevn ) );
 	}
 
 	/**
-	 * An addon that needs an older api version is registered.
-	 */
-	public function test_an_addon_that_needs_an_older_api_version_is_registered(): void {
-		$list  = new AddonList( '2', new Registrations() );
-		$addon = new FakeAddon( '1' );
-
-		$list->add( $addon );
-
-		$this->assertCount( 1, $addon->registered_with );
-	}
-
-	/**
-	 * Dotted versions compare as numbers and not as text.
-	 */
-	public function test_dotted_versions_compare_as_numbers_and_not_as_text(): void {
-		$list  = new AddonList( '1.10', new Registrations() );
-		$older = new FakeAddon( '1.9', 'older' );
-		$newer = new FakeAddon( '1.11', 'newer' );
-
-		$list->add( $older );
-		$list->add( $newer );
-
-		$this->assertSame( array( $older ), $list->accepted() );
-		$this->assertSame( array( $newer ), $list->refused() );
-	}
-
-	/**
-	 * Minimums that cannot be compared with a version.
+	 * Declarations that are not a whole number (decision 70).
 	 *
 	 * @return array<string, array{string}>
 	 */
-	public static function unreadable_minimums(): array {
+	public static function unreadable_declarations(): array {
 		return array(
-			'letters' => array( 'abc' ),
-			'empty'   => array( '' ),
+			'1.0'          => array( '1.0' ),
+			'1.0.0'        => array( '1.0.0' ),
+			'letters'      => array( 'abc' ),
+			'empty string' => array( '' ),
 		);
 	}
 
 	/**
-	 * A minimum Capstan cannot read is not one Capstan can show that it meets.
+	 * Decision 70: a declaration that is not a whole number is refused as unreadable, on API 1 and on
+	 * API 2, and never as needing a newer version.
 	 *
-	 * @dataProvider unreadable_minimums
-	 * @param string $minimum The minimum.
+	 * @dataProvider unreadable_declarations
+	 * @param string $declared What the addon declared.
 	 */
-	public function test_an_addon_whose_minimum_cannot_be_read_is_switched_off( string $minimum ): void {
-		$list  = new AddonList( '1', new Registrations() );
-		$addon = new FakeAddon( $minimum );
+	public function test_a_declaration_that_is_not_a_whole_number_is_refused_as_unreadable( string $declared ): void {
+		foreach ( array( '1', '2' ) as $api ) {
+			$list  = new AddonList( $api, new Registrations() );
+			$addon = new FakeAddon( $declared );
 
-		$list->add( $addon );
+			$list->add( $addon );
 
-		$this->assertSame( array(), $addon->registered_with );
-		$this->assertSame( array( $addon ), $list->refused() );
+			$this->assertSame( array(), $addon->registered_with, 'On API ' . $api . '.' );
+			$this->assertSame( array( $addon ), $list->refused() );
+			$this->assertSame( Refusal::UNREADABLE, $this->reason( $list, $addon ), 'On API ' . $api . '.' );
+		}
+	}
+
+	/**
+	 * Decision 71: of two addons with one name, the first is accepted and the second is switched off.
+	 */
+	public function test_of_two_addons_with_one_name_the_first_is_accepted_and_the_second_refused(): void {
+		$list   = new AddonList( '1', new Registrations() );
+		$first  = new FakeAddon( '1', 'directory' );
+		$second = new FakeAddon( '1', 'directory' );
+
+		$list->add( $first );
+		$list->add( $second );
+
+		$this->assertSame( array( $first ), $list->accepted() );
+		$this->assertCount( 1, $first->registered_with );
+		$this->assertSame( array(), $second->registered_with );
+		$this->assertSame( array( $second ), $list->refused() );
+		$this->assertSame( Refusal::NAME_TAKEN, $this->reason( $list, $second ) );
+	}
+
+	/**
+	 * Each refusal is kept with its reason, in the order the addons announced themselves.
+	 */
+	public function test_each_refusal_is_kept_with_its_reason_in_order(): void {
+		$list     = new AddonList( '1', new Registrations() );
+		$newer    = new FakeAddon( '2', 'newer' );
+		$unread   = new FakeAddon( '1.0', 'unread' );
+		$original = new FakeAddon( '1', 'taken' );
+		$copy     = new FakeAddon( '1', 'taken' );
+
+		foreach ( array( $newer, $unread, $original, $copy ) as $addon ) {
+			$list->add( $addon );
+		}
+
+		$this->assertSame(
+			array( Refusal::NEEDS_NEWER, Refusal::UNREADABLE, Refusal::NAME_TAKEN ),
+			array_map( static fn( Refusal $refusal ): string => $refusal->reason, $list->refusals() )
+		);
+		$this->assertSame( array( $newer, $unread, $copy ), $list->refused() );
 	}
 
 	/**
@@ -131,5 +196,14 @@ final class AddonListTest extends TestCase {
 			\Capstan\Contracts\Registration\Addons::class,
 			new AddonList( '1', new Registrations() )
 		);
+	}
+
+	/**
+	 * Decision 70: Capstan's own API version is a whole number.
+	 */
+	public function test_capstans_own_api_version_is_a_whole_number(): void {
+		$text = (string) file_get_contents( dirname( __DIR__, 4 ) . '/plugins/capstan/capstan.php' ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- Runs without WordPress.
+
+		$this->assertMatchesRegularExpression( "/define\(\s*'CAPSTAN_API_VERSION',\s*'[1-9][0-9]*'\s*\)/", $text );
 	}
 }
