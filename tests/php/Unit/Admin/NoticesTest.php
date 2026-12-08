@@ -387,7 +387,7 @@ final class NoticesTest extends TestCase {
 
 		$this->assertCount( 1, $notices );
 		$this->assertNotSame( 'error', $notices[0]['args']['type'] ?? null, 'Nothing is known to be wrong.' );
-		$this->assertContains( $notices[0]['args']['type'] ?? null, array( 'info', 'warning', 'success' ) );
+		$this->assertSame( 'info', $notices[0]['args']['type'] ?? null, 'Choice 24, settled by Rob on 8 December 2026: WordPress\'s info notice.' );
 		$this->assertStringContainsString( 'Capstan', $notices[0]['message'] );
 		$this->assertMatchesRegularExpression( '/updat/i', $notices[0]['message'] );
 		$this->assertMatchesRegularExpression( '/features/i', $notices[0]['message'], 'Decision 79: the notice says what is off.' );
