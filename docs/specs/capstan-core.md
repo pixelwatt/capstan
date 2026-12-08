@@ -1,6 +1,6 @@
 # Capstan Core Spec
 
-> **Snapshot.** This is a copy of the living document [Capstan Core Spec](https://claude.ai/artifact/9EJwPCnbKKUgEPrUQ8KkQv) at revision 173, taken on 6 December 2026. The living document is the original. Never edit this file: when a spec changes, the copy is replaced as a whole (see docs/README.md).
+> **Snapshot.** This is a copy of the living document [Capstan Core Spec](https://claude.ai/artifact/9EJwPCnbKKUgEPrUQ8KkQv) at revision 176, taken on 8 December 2026. The living document is the original. Never edit this file: when a spec changes, the copy is replaced as a whole (see docs/README.md).
 
 Nov 15, 2026 · @Rob
 
@@ -122,6 +122,11 @@ These rules let the same addons run whether the data lives in WordPress or in th
 - Each addon declares `Requires Plugins: capstan`, which blocks activation when Capstan is missing.
 - That header does no version check. Each addon compares its minimum against Capstan's API version on load and disables itself with an admin notice if the core is too old.
 - The test suite includes a minimal test addon that registers one of each item above. It proves the API works without HELM's internals.
+- **The API version is a whole number**, such as 1. It only ever means a minimum, so an addon that asks for 1 runs on 2. It rises by one each time the registration API or a service gains something an addon can depend on. A change that would break addons is a new major version of Capstan, and this check does not cover it (decision 70).
+- A declaration that is not a whole number, such as 1.0, switches the addon off with a notice that says the declaration cannot be read.
+- **Addon names are unique.** A second addon that announces a name already taken is switched off with a notice (decision 71).
+- **How an addon announces itself.** Capstan fires the action `capstan_register_addons` once, when plugins have loaded, and the addon adds itself there. On a site where Capstan is not active the action never fires, so the addon does nothing (decision 77).
+- **Switched off** means the addon stays active as a plugin and does nothing: Capstan never calls its registration, and it does not deactivate the plugin. These notices go to people who can manage plugins on the site (decision 77).
 
 ### Licence, distribution and requirements
 
@@ -142,6 +147,11 @@ These rules let the same addons run whether the data lives in WordPress or in th
 - On multisite each site has its own schema version and upgrades the first time it loads after an update.
 - An addon's step can require a minimum Capstan schema version. The version check under Dependencies already stops an addon from loading against an older core.
 - Downgrades are not supported. The upgrade tests start from every earlier released schema (decision 45).
+- **The stored version only moves forward**, one step at a time, and only one request at a time upgrades a site. A request that arrives while another is upgrading runs nothing.
+- **A failed step is remembered**: its number and the time, never the error's message. Capstan tries again no sooner than 15 minutes after a failed attempt, and the notice stays until the step succeeds. A run that died before it finished counts as failed (decision 72).
+- **A downgrade** leaves a site with a schema newer than the code. Capstan shows a notice that says to update it, and runs no step (decision 73).
+- **While a site's schema is not current**, every Capstan service refuses with one error, and nothing reads or writes Capstan's tables. Addons still register. This covers a failed step, an upgrade under way in another request, and a downgrade (decision 74).
+- **Steps run only where the data is local.** On a site whose data mode is not local, no step runs and the stored version stays where it is. The missing steps run once the site's mode is local (decision 75).
 
 ### Identifiers
 
@@ -853,6 +863,7 @@ Capstan's admin screens, and its addons', are drawn with Mood Ring, the admin in
 - **CMB2.** HELM's metaboxes are drawn by CMB2 and styled through Mood Ring's CMB2 adapter.
 - **Bundling.** Capstan bundles a copy pinned to a tagged version, in the way the contract is pinned, and its addons use Capstan's copy.
 - **Order of work.** Mood Ring is built before Capstan's first admin screen.
+- **Notices outside Capstan's screens**, such as one on the Plugins screen, use WordPress's own notice and are not restyled. Mood Ring's notices are for Capstan's own screens (decision 76).
 
 ### Translation
 
@@ -992,7 +1003,7 @@ In remote mode the external system is the source of truth, and WordPress is a cl
 | Contacts and activity | Capstan tables | Held externally, once for the whole customer |
 
 - The external system implements the same REST schema and passes the same contract tests.
-- The remote driver is part of Capstan and is chosen by the mode setting. Addons do not change.
+- The remote driver is part of Capstan and is chosen by the mode setting. Addons do not change. Until that driver exists, a site whose mode is not local still loads: addons register, and every service refuses with an error. Nothing falls back to local data, and a site with no mode set is local (decision 77).
 - Authorization and sync in remote mode get their own spec before any work on the external system starts.
 - Moving a live site from local to remote is a later migration tool, made possible by the UUIDs.
 - That spec also covers mail in remote mode: the sender domain for each site, the one-click unsubscribe endpoint, and bounce and complaint handling. My default is a shared domain for notifications, with a site's own verified domain as an option. Campaign email requires the customer's own domain (decision 34).
@@ -1179,3 +1190,11 @@ On 28 November 2026 you accepted every default in this table that was still unco
 | 67 | When events are delivered | An event is held until the change that caused it is saved. The audit entry is written with the change. Every other listener runs afterwards on its own, and a failure in one is logged and stops nothing. | Yes. You confirmed this on 6 December 2026. The rule is my recommendation. | Approval applies everything or nothing. Without the hold, an approval that was undone could already have sent its "approved" email. |
 | 68 | Documents before sign-up, and the sign-in routes | Documents and acceptance records are built before sign-up. The shapes of the sign-in routes are written down and approved before sign-up is built, in a file in the capstan repository, outside the shared contract. | Yes. You confirmed this on 6 December 2026. Both are my recommendation. | Sign-up records which version of the terms a person accepted, so its shape depends on documents. Rule 17 of the contract keeps sign-in out of the shared contract. |
 | 69 | Whether signup signs the person in | No. Signup answers in the same way for a new address and for one that already has an account, and starts no session. The emailed link verifies the address and signs the person in. | Yes. You confirmed this on 6 December 2026, with the draft of the sign-in routes and its three error codes. The change is my recommendation. | If only a new address got a session, anyone could use signup to test whether an address has an account here. |
+| 70 | The addon API version | A whole number that only ever means a minimum. It rises by one when the registration API or a service gains something an addon can depend on. A declaration that is not a whole number switches the addon off, with a notice that says so. | Yes. You confirmed this on 8 December 2026, after the review of the first pull request. The format is my recommendation, and so is leaving breaking changes to a new major version. | PHP ranks 1.0 above 1, so an addon that asked for 1.0 was told that Capstan was too old. A comment in the scaffold also said the version rises on breaking changes, which contradicted the minimum this spec describes. |
+| 71 | Addon names | Unique. A second addon that announces a name already taken is switched off with a notice. | Yes. You confirmed this on 8 December 2026. The rule is my recommendation. | A name appears in discovery and in the names of the addon's capabilities, so two addons cannot share one. |
+| 72 | A failed upgrade step | Its number and time are remembered, never the error's message. Capstan tries again no sooner than 15 minutes after a failed attempt, and the notice stays until the step succeeds. A run that died counts as failed. | Yes. You confirmed this on 8 December 2026. The rule and the 15 minutes are my recommendation. | The first build retried on every page load by any visitor, and a step that died from a time or memory limit never showed a notice. |
+| 73 | A downgraded site | Capstan shows a notice that says to update it, runs no step, and refuses every service (decision 74). | Yes. You confirmed this on 8 December 2026. The rule is my recommendation. | Downgrades are not supported (decision 45), and silence would leave old code running on a newer schema. |
+| 74 | A schema that is not current | Every service refuses with one error until the schema is current. Addons still register. | Yes. You confirmed this on 8 December 2026. The rule is my recommendation. | New code on an old schema would otherwise fail one query at a time, in ways that are hard to trace. |
+| 75 | Upgrade steps and the data mode | Steps run only on a site whose data is local. Elsewhere the stored version stays where it is, and the missing steps run once the mode is local. | Yes. You confirmed this on 8 December 2026. The rule is my recommendation. | A site told that its data lives elsewhere should have nothing written locally. What the remote driver keeps locally is for the remote mode spec. |
+| 76 | Notices outside Capstan's screens | They use WordPress's own notice. Mood Ring's notices are for Capstan's own screens. | Yes. You confirmed this on 8 December 2026. The first build chose it, and I recommended keeping it. | Mood Ring never restyles a core screen, and these notices appear on core screens such as Plugins. |
+| 77 | How addons announce themselves, and a mode that is not local | An addon adds itself on the action capstan\_register\_addons. A switched-off addon stays active as a plugin and does nothing, and its notices go to people who can manage plugins. On a site whose mode is not local, addons still register and every service refuses. A site with no mode set is local. | Yes. You settled these four in the build session on 7 December 2026, before the first build. | The spec left them open, and each is visible to an addon's author or a site admin. |

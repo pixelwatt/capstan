@@ -135,4 +135,4 @@ Each of these comes from the Architecture rules, Permissions or Multisite sectio
 
 ## When something goes wrong
 
-When a review, a test or a person finds a defect in merged work, add a line to `docs/misses.md` with its cause. The causes are counted, and the commonest ones change this file.
+When a review, a later test, CI or a person finds a defect that got past the session that wrote it, add a line to `docs/misses.md` with its cause. When the pull request is still open, the line goes in that pull request. The causes are counted, and the commonest ones change this file.
