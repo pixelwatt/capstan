@@ -85,6 +85,7 @@ final class OptionVersionStoreTest extends TestCase {
 			'leading zero' => array( '03' ),
 			'negative'     => array( '-1' ),
 			'padded'       => array( ' 3' ),
+			'a newline'    => array( "3\n" ),
 			'an array'     => array( array( 3 ) ),
 		);
 	}

@@ -47,6 +47,7 @@ final class TablesTest extends TestCase {
 			'a backtick'   => array( 'orgs`' ),
 			'another site' => array( '../wp_2_capstan_orgs' ),
 			'empty'        => array( '' ),
+			'a newline'    => array( "orgs\n" ),
 		);
 	}
 

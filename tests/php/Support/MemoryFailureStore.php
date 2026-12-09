@@ -17,6 +17,10 @@ use Capstan\Upgrade\FailureStore;
  *
  * Like a request's copy of the options, recall() can be left showing what was stored earlier, while
  * reload() always reads what is stored now. It can also be told to raise, as storage that went away would.
+ *
+ * Like the real store, it writes only in place of what the caller names: remember() and forget()
+ * apply only while what is stored is still that record. Two failures are the same record when they
+ * name the same step and the same time, as two rows that hold the same JSON are.
  */
 final class MemoryFailureStore implements FailureStore {
 
@@ -47,6 +51,42 @@ final class MemoryFailureStore implements FailureStore {
 	 * @var bool
 	 */
 	public bool $reload_raises = false;
+
+	/**
+	 * What another request does between this request's read and its next write. It runs once, or
+	 * before every write while $keep_between is true, and is handed this store.
+	 *
+	 * @var \Closure|null
+	 */
+	public ?\Closure $between = null;
+
+	/**
+	 * Whether $between runs before every write and not only the next.
+	 *
+	 * @var bool
+	 */
+	public bool $keep_between = false;
+
+	/**
+	 * Every write offered to remember(), as the failure and what it was to replace, whether or not it applied.
+	 *
+	 * @var list<array{Failure, Failure|null}>
+	 */
+	public array $offers = array();
+
+	/**
+	 * Every record named to forget(), whether or not it was forgotten.
+	 *
+	 * @var list<Failure>
+	 */
+	public array $forgets = array();
+
+	/**
+	 * Every write that applied, in order: a failure remembered, or null for one forgotten.
+	 *
+	 * @var list<Failure|null>
+	 */
+	public array $written = array();
 
 	/**
 	 * Constructor.
@@ -85,22 +125,64 @@ final class MemoryFailureStore implements FailureStore {
 	}
 
 	/**
-	 * Remembers a failure.
+	 * Remembers a failure in place of what the caller read, if that is still what is stored.
 	 *
-	 * @param Failure $failure The failure.
+	 * @param Failure      $failure     The failure.
+	 * @param Failure|null $in_place_of What the caller read.
 	 * @throws \RuntimeException When told to.
 	 */
-	public function remember( Failure $failure ): void {
+	public function remember( Failure $failure, ?Failure $in_place_of ): bool {
+		$this->offers[] = array( $failure, $in_place_of );
 		if ( $this->remember_raises ) {
 			throw new \RuntimeException( 'The failure could not be stored.' );
 		}
-		$this->stored = $failure;
+		$this->between();
+		if ( ! self::same( $this->stored, $in_place_of ) ) {
+			return false;
+		}
+		$this->stored    = $failure;
+		$this->written[] = $failure;
+		return true;
 	}
 
 	/**
-	 * Forgets what is remembered.
+	 * Forgets a failure, if it is still what is stored.
+	 *
+	 * @param Failure $failure What the caller read or stored.
 	 */
-	public function forget(): void {
-		$this->stored = null;
+	public function forget( Failure $failure ): void {
+		$this->forgets[] = $failure;
+		$this->between();
+		if ( self::same( $this->stored, $failure ) ) {
+			$this->stored    = null;
+			$this->written[] = null;
+		}
+	}
+
+	/**
+	 * Whether two records are the same record.
+	 *
+	 * @param Failure|null $one   One.
+	 * @param Failure|null $other The other.
+	 */
+	public static function same( ?Failure $one, ?Failure $other ): bool {
+		if ( null === $one || null === $other ) {
+			return null === $one && null === $other;
+		}
+		return $one->step === $other->step && $one->at === $other->at;
+	}
+
+	/**
+	 * Runs what another request does between this request's read and its write, if anything.
+	 */
+	private function between(): void {
+		if ( null === $this->between ) {
+			return;
+		}
+		$between = $this->between;
+		if ( ! $this->keep_between ) {
+			$this->between = null;
+		}
+		$between( $this );
 	}
 }

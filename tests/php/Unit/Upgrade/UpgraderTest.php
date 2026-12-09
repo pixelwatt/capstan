@@ -824,4 +824,327 @@ final class UpgraderTest extends TestCase {
 		$this->assertSame( Outcome::UPGRADED, $outcome->state, '15 minutes after the last renewal, before 15 minutes after it was found.' );
 		$this->assertSame( array( 2, 3 ), $this->journal->runs );
 	}
+
+	/*
+	 * Round five, review four: a remembered failure is replaced only by a later one (choice 30). A
+	 * request that was overtaken still reports its own failure (choice 31), and gives up on storing
+	 * it after three offers (choice 32).
+	 */
+
+	/**
+	 * Review four, finding 1, as the review ran it. Request A is inside step 2 for more than 15
+	 * minutes. Request B takes the lock over, finishes step 2, and step 3 raises. A's step 2 then
+	 * raises. B's record of step 3 stays, so request C, 15 seconds after step 3 failed, waits
+	 * (decision 72) and does not run step 3 again.
+	 */
+	public function test_an_overtaken_request_that_fails_leaves_the_later_steps_failure_and_the_next_request_waits(): void {
+		$steps           = $this->steps( 3 );
+		$versions        = new MemoryVersionStore( 1 );
+		$steps[3]->fails = true;
+		$second          = null;
+
+		$steps[2]->during = function () use ( $steps, $versions, &$second ): void {
+			// A has been inside step 2 for 16 minutes when B finds its lock and takes it over.
+			$this->clock->time    = self::T0 + 960;
+			$this->row->abandoned = true;
+			$second               = $this->request( $steps, $versions )->run();
+
+			// Five seconds later, A's step 2 raises.
+			$this->clock->time = self::T0 + 965;
+			$steps[2]->fails   = true;
+		};
+
+		$first = $this->request( $steps, $versions )->run();
+
+		$this->assertSame( Outcome::FAILED, $second?->state, 'The situation was not set up: B\'s step 3 failed.' );
+		$this->assertSame( 2, $versions->stored, 'B finished step 2.' );
+		$this->assertSame( array( 2, 2, 3 ), $this->journal->runs );
+		$this->assertSame( 3, $this->failures->stored?->step, 'A\'s failure of step 2 did not replace B\'s failure of step 3.' );
+		$this->assertSame( self::T0 + 960, $this->failures->stored->at );
+
+		$this->assertSame( Outcome::FAILED, $first->state, 'Choice 31: A still reports its own failure.' );
+		$this->assertSame( 2, $first->failure?->step );
+
+		$steps[2]->fails   = false;
+		$this->clock->time = self::T0 + 975;
+		$third             = $this->request( $steps, $versions )->run();
+
+		$this->assertSame( Outcome::WAITING, $third->state, 'C waits 15 minutes from step 3\'s failure.' );
+		$this->assertSame( 3, $third->failure?->step );
+		$this->assertSame( array( 2, 2, 3 ), $this->journal->runs, 'C ran nothing.' );
+	}
+
+	/**
+	 * Choice 30, and the round-five table: an overtaken request whose step then succeeds does not
+	 * forget the later step's failure, which another request wrote after this one read the record.
+	 */
+	public function test_an_overtaken_request_whose_step_succeeds_does_not_forget_a_later_failure(): void {
+		$steps           = $this->steps( 3 );
+		$versions        = new MemoryVersionStore( 1 );
+		$this->failures  = new MemoryFailureStore( new Failure( 2, self::T0 - self::FIFTEEN_MINUTES ) );
+		$steps[3]->fails = true;
+
+		$steps[2]->during = function () use ( $steps, $versions ): void {
+			$this->clock->time    = self::T0 + 960;
+			$this->row->abandoned = true;
+			$this->request( $steps, $versions )->run();
+			$this->clock->time = self::T0 + 965;
+		};
+
+		$this->request( $steps, $versions )->run();
+
+		$this->assertSame( 3, $this->failures->stored?->step, 'Step 3\'s failure is still remembered.' );
+		$this->assertSame( self::T0 + 960, $this->failures->stored->at );
+	}
+
+	/**
+	 * The round-five table: when a step succeeds, the request forgets only the record it read. One
+	 * that another request wrote while the step ran is not the one named, and stays.
+	 */
+	public function test_a_request_whose_step_succeeds_forgets_only_the_record_it_read(): void {
+		$steps          = $this->steps( 2 );
+		$versions       = new MemoryVersionStore( 1 );
+		$this->failures = new MemoryFailureStore( new Failure( 2, self::T0 - self::FIFTEEN_MINUTES ) );
+		$written        = new Failure( 2, self::T0 + 5 );
+
+		$steps[2]->during = function () use ( $written ): void {
+			$this->failures->stored = $written;
+		};
+
+		$outcome = $this->request( $steps, $versions )->run();
+
+		$this->assertSame( Outcome::UPGRADED, $outcome->state, 'The situation was not set up.' );
+		$this->assertSame( $written, $this->failures->stored );
+	}
+
+	/**
+	 * Review four, finding 1, the rarer case at the lock (choice 36): a request whose cached version
+	 * is out of date cannot write the lock. The failure it records, of the step after the cached
+	 * version, does not replace another request's failure of a later step.
+	 */
+	public function test_a_lock_that_could_not_be_written_from_a_cached_version_leaves_a_later_failure(): void {
+		$later                = new Failure( 3, self::T0 - 60 );
+		$this->failures       = new MemoryFailureStore( null );
+		$lock                 = new MemoryLock( $this->row, $this->clock );
+		$lock->acquire_raises = true;
+		$this->failures->freeze_recall();
+		$this->failures->stored = $later;
+
+		$outcome = $this->request( $this->steps( 3 ), new MemoryVersionStore( 2, 1 ), $lock )->run();
+
+		$this->assertSame( Outcome::FAILED, $outcome->state );
+		$this->assertSame( 2, $outcome->failure?->step, 'Choice 31: it reports its own failure.' );
+		$this->assertSame( $later, $this->failures->stored, 'The failure of step 3 stays.' );
+		$this->assertSame( array(), $this->journal->runs );
+	}
+
+	/**
+	 * Choice 30: a failure of a later step replaces the one remembered whatever the two times say,
+	 * because a step runs only after the one before it finished.
+	 */
+	public function test_a_failure_of_a_later_step_replaces_one_dated_after_it(): void {
+		$this->failures  = new MemoryFailureStore( new Failure( 2, self::T0 + 100 ) );
+		$steps           = $this->steps( 3 );
+		$steps[3]->fails = true;
+
+		$this->request( $steps, new MemoryVersionStore( 2 ) )->run();
+
+		$this->assertSame( 3, $this->failures->stored?->step );
+		$this->assertSame( self::T0, $this->failures->stored->at );
+	}
+
+	/**
+	 * Choice 30, the same step: when another request remembered a later failure of the same step
+	 * between this request's read and its write, the later one stays.
+	 */
+	public function test_a_later_failure_of_the_same_step_written_between_the_read_and_the_write_stays(): void {
+		$steps           = $this->steps( 3 );
+		$steps[2]->fails = true;
+		$later           = new Failure( 2, self::T0 + 5 );
+
+		$this->failures->between = static function ( MemoryFailureStore $store ) use ( $later ): void {
+			$store->stored = $later;
+		};
+
+		$outcome = $this->request( $steps, new MemoryVersionStore( 1 ) )->run();
+
+		$this->assertSame( Outcome::FAILED, $outcome->state );
+		$this->assertSame( self::T0, $outcome->failure?->at, 'It reports its own attempt.' );
+		$this->assertSame( $later, $this->failures->stored, 'The later failure stays.' );
+	}
+
+	/**
+	 * Choice 30: a failure of a later step that another request wrote between this request's read
+	 * and its write stays, even when it carries the same time as the record this request read.
+	 */
+	public function test_a_later_steps_failure_written_between_the_read_and_the_write_stays_whatever_its_time(): void {
+		$read            = new Failure( 2, self::T0 - 2 * self::FIFTEEN_MINUTES );
+		$later           = new Failure( 3, $read->at );
+		$this->failures  = new MemoryFailureStore( $read );
+		$steps           = $this->steps( 3 );
+		$steps[2]->fails = true;
+
+		$this->failures->between = static function ( MemoryFailureStore $store ) use ( $later ): void {
+			$store->stored = $later;
+		};
+
+		$this->request( $steps, new MemoryVersionStore( 1 ) )->run();
+
+		$this->assertSame( $later, $this->failures->stored );
+	}
+
+	/**
+	 * Choice 30, the same step: when another request remembered an earlier failure of the same step
+	 * between this request's read and its write, this request reads again and its own later one
+	 * replaces it.
+	 */
+	public function test_an_earlier_failure_written_between_the_read_and_the_write_is_replaced_after_reading_again(): void {
+		$steps           = $this->steps( 3 );
+		$steps[2]->fails = true;
+
+		$this->failures->between = static function ( MemoryFailureStore $store ): void {
+			$store->stored = new Failure( 2, self::T0 - 5 );
+		};
+
+		$this->request( $steps, new MemoryVersionStore( 1 ) )->run();
+
+		$this->assertSame( 2, $this->failures->stored?->step );
+		$this->assertSame( self::T0, $this->failures->stored->at );
+	}
+
+	/**
+	 * Choice 32: when the record changes between every read and write, the request gives up on
+	 * storing its failure after three offers, still reports it, and lets the lock go.
+	 */
+	public function test_a_record_that_never_stops_changing_is_offered_three_writes_and_the_failure_is_still_reported(): void {
+		$steps                        = $this->steps( 3 );
+		$steps[2]->fails              = true;
+		$this->failures->keep_between = true;
+		$this->failures->between      = static function ( MemoryFailureStore $store ): void {
+			// Another request's failure of an earlier step, a different one each time.
+			$store->stored = new Failure( 1, self::T0 - 100 - count( $store->offers ) );
+		};
+
+		try {
+			$outcome = $this->request( $steps, new MemoryVersionStore( 1 ) )->run();
+		} catch ( \Throwable $raised ) {
+			$this->fail( 'run() raised: ' . get_class( $raised ) );
+		}
+
+		$this->assertCount( 3, $this->failures->offers );
+		$this->assertSame( Outcome::FAILED, $outcome->state );
+		$this->assertSame( 2, $outcome->failure?->step );
+		$this->assertNull( $this->row->holder );
+	}
+
+	/**
+	 * Every write to the record names what it replaces: what reload() last returned.
+	 */
+	public function test_every_write_names_the_record_it_replaces(): void {
+		$read            = new Failure( 2, self::T0 - 2 * self::FIFTEEN_MINUTES );
+		$this->failures  = new MemoryFailureStore( $read );
+		$steps           = $this->steps( 3 );
+		$steps[2]->fails = true;
+
+		$this->request( $steps, new MemoryVersionStore( 1 ) )->run();
+
+		$this->assertCount( 1, $this->failures->offers );
+		$this->assertTrue( MemoryFailureStore::same( $read, $this->failures->offers[0][1] ) );
+	}
+
+	/**
+	 * Review four, finding 2, and choice 6: a remembered failure of a finished step says nothing, so
+	 * on a site at 2 of 3 a failure of step 2 from a minute ago does not hold back step 3.
+	 */
+	public function test_a_recent_failure_of_the_step_the_site_has_reached_does_not_hold_back_the_next(): void {
+		$this->failures = new MemoryFailureStore( new Failure( 2, self::T0 - 60 ) );
+		$versions       = new MemoryVersionStore( 2 );
+
+		$outcome = $this->request( $this->steps( 3 ), $versions )->run();
+
+		$this->assertSame( Outcome::UPGRADED, $outcome->state );
+		$this->assertSame( array( 3 ), $this->journal->runs );
+		$this->assertSame( 3, $versions->stored );
+		$this->assertNull( $this->failures->stored );
+	}
+
+	/**
+	 * Review four, finding 5, choice 6: a record of a finished step found under the lock is forgotten,
+	 * even when this request then finishes nothing itself.
+	 */
+	public function test_a_record_of_a_finished_step_is_forgotten_under_the_lock(): void {
+		$this->failures = new MemoryFailureStore( new Failure( 1, self::T0 - 60 ) );
+		$versions       = new MemoryVersionStore( 1 );
+		$steps          = $this->steps( 2 );
+
+		// Another request finishes step 2 while this one runs it, so this one finishes nothing.
+		$steps[2]->during = static function () use ( $versions ): void {
+			$versions->stored    = 2;
+			$versions->history[] = 2;
+		};
+
+		$outcome = $this->request( $steps, $versions )->run();
+
+		$this->assertSame( Outcome::BUSY, $outcome->state, 'The situation was not set up.' );
+		$this->assertNull( $this->failures->stored, 'The record of step 1, which had finished, is gone.' );
+	}
+
+	/**
+	 * Review four, finding 5, choice 9: a failure dated more than 15 minutes ahead of the clock is not
+	 * believed, so the step runs now and does not wait for a date that may never come.
+	 */
+	public function test_a_failure_dated_more_than_fifteen_minutes_ahead_is_not_believed(): void {
+		$this->failures = new MemoryFailureStore( new Failure( 2, self::T0 + self::FIFTEEN_MINUTES + 1 ) );
+
+		$outcome = $this->request( $this->steps( 2 ), new MemoryVersionStore( 1 ) )->run();
+
+		$this->assertSame( Outcome::UPGRADED, $outcome->state );
+		$this->assertSame( array( 2 ), $this->journal->runs );
+	}
+
+	/**
+	 * Choice 9, the edge: a failure dated 15 minutes ahead, and no more, is believed.
+	 */
+	public function test_a_failure_dated_fifteen_minutes_ahead_is_believed(): void {
+		$this->failures = new MemoryFailureStore( new Failure( 2, self::T0 + self::FIFTEEN_MINUTES ) );
+
+		$outcome = $this->request( $this->steps( 2 ), new MemoryVersionStore( 1 ) )->run();
+
+		$this->assertSame( Outcome::WAITING, $outcome->state );
+		$this->assertSame( array(), $this->journal->runs );
+	}
+
+	/**
+	 * Review four, finding 5, choice 30: on taking over a dead run's lock, the dead run's failure,
+	 * timed from its last renewal, does not replace a later failure of the same step, and the step
+	 * waits 15 minutes from that later one.
+	 */
+	public function test_a_dead_runs_older_time_does_not_replace_a_newer_failure_of_the_same_step(): void {
+		$newer          = new Failure( 2, self::T0 - 100 );
+		$this->row      = LockRow::held_elsewhere( 2, self::T0 - 1000, true );
+		$this->failures = new MemoryFailureStore( null );
+		$this->failures->freeze_recall();
+		$this->failures->stored = $newer;
+
+		$outcome = $this->request( $this->steps( 3 ), new MemoryVersionStore( 1 ) )->run();
+
+		$this->assertSame( $newer, $this->failures->stored );
+		$this->assertSame( array(), $this->journal->runs, 'Step 2 failed 100 seconds ago, so it waits.' );
+		$this->assertFalse( $outcome->is_current() );
+	}
+
+	/**
+	 * Choice 34: on taking over a dead run's lock, a remembered failure dated more than 15 minutes
+	 * ahead is not believed, and the dead run's record replaces it.
+	 */
+	public function test_a_dead_runs_failure_replaces_one_dated_too_far_ahead(): void {
+		$this->row      = LockRow::held_elsewhere( 2, self::T0 - 100, true );
+		$this->failures = new MemoryFailureStore( null );
+		$this->failures->freeze_recall();
+		$this->failures->stored = new Failure( 2, self::T0 + 2 * self::FIFTEEN_MINUTES );
+
+		$this->request( $this->steps( 3 ), new MemoryVersionStore( 1 ) )->run();
+
+		$this->assertEquals( new Failure( 2, self::T0 - 100 ), $this->failures->stored );
+	}
 }

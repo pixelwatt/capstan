@@ -276,6 +276,41 @@ final class BootTest extends TestCase {
 	}
 
 	/**
+	 * Review four, finding 5, choice 10: with WordPress in debug mode, an upgrade that failed leaves
+	 * one line for a developer that names the kind of error and the file and line it was raised at.
+	 * The stand-in's wp_trigger_error() keeps every line, as WordPress does with WP_DEBUG on.
+	 */
+	public function test_a_failed_upgrade_leaves_one_debug_line_naming_the_kind_of_error_and_where(): void {
+		$this->load( array( self::VERSION => 'abc' ) );
+
+		$this->plugins_loaded();
+
+		$errors = $GLOBALS['capstan_wp']['errors'];
+		$this->assertCount( 1, $errors );
+		$this->assertStringContainsString( \UnexpectedValueException::class, (string) $errors[0] );
+		$this->assertMatchesRegularExpression( '/OptionVersionStore\.php line [1-9][0-9]*/', (string) $errors[0] );
+	}
+
+	/**
+	 * Choice 22: Capstan closes the list when the announcement has finished, so an addon that kept
+	 * the list and adds itself later is refused with a LogicException and never registers.
+	 */
+	public function test_an_addon_added_after_the_announcement_has_finished_is_refused(): void {
+		$this->load( array() );
+		$this->plugins_loaded();
+		$late = new FakeAddon( '1', 'late' );
+
+		$addons = $this->handed[0];
+		$this->assertInstanceOf( Addons::class, $addons );
+		try {
+			$addons->add( $late );
+			$this->fail( 'add() accepted an addon after the announcement had finished.' );
+		} catch ( \LogicException $raised ) {
+			$this->assertSame( array(), $late->registered_with );
+		}
+	}
+
+	/**
 	 * Settled on issue 1: an addon switched off is named in a notice, and its register() is never called.
 	 */
 	public function test_an_addon_switched_off_at_boot_is_named_in_a_notice(): void {

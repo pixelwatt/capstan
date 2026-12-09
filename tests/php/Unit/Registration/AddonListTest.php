@@ -258,4 +258,70 @@ final class AddonListTest extends TestCase {
 		$this->assertSame( $first_reason, $this->reason( $list, $first ) );
 		$this->assertSame( Refusal::NAME_TAKEN, $this->reason( $list, $second ) );
 	}
+
+	/*
+	 * Round five, review four finding 5.
+	 */
+
+	/**
+	 * Choice 22: once the announcement has finished, add() raises and the addon never registers.
+	 */
+	public function test_an_addon_added_after_the_list_is_closed_raises_and_never_registers(): void {
+		$list  = new AddonList( '1', new Registrations() );
+		$addon = new FakeAddon( '1' );
+		$list->close();
+
+		try {
+			$list->add( $addon );
+			$this->fail( 'add() accepted an addon after close().' );
+		} catch ( \LogicException $raised ) {
+			$this->assertSame( array(), $addon->registered_with );
+			$this->assertSame( array(), $list->accepted() );
+			$this->assertSame( array(), $list->refused() );
+		}
+	}
+
+	/**
+	 * Choice 22: the same addon object announced twice does nothing the second time. It is accepted
+	 * once, registers once, and is not refused as a taken name.
+	 */
+	public function test_the_same_addon_announced_twice_is_accepted_once_and_not_refused(): void {
+		$list  = new AddonList( '1', new Registrations() );
+		$addon = new FakeAddon( '1', 'directory' );
+
+		$list->add( $addon );
+		$list->add( $addon );
+
+		$this->assertSame( array( $addon ), $list->accepted() );
+		$this->assertCount( 1, $addon->registered_with );
+		$this->assertSame( array(), $list->refusals() );
+	}
+
+	/**
+	 * Capstan's own API versions that are not written as a whole number from 1 up.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function own_versions_not_whole_numbers(): array {
+		return array(
+			'zero'         => array( '0' ),
+			'leading zero' => array( '01' ),
+			'empty'        => array( '' ),
+			'a decimal'    => array( '1.0' ),
+			'a newline'    => array( "1\n" ),
+		);
+	}
+
+	/**
+	 * Choice 29: Capstan's own API version is held to the form of decision 80, so a list is never
+	 * built for one that is not.
+	 *
+	 * @dataProvider own_versions_not_whole_numbers
+	 * @param string $version Capstan's own API version.
+	 */
+	public function test_a_list_is_not_built_for_an_own_api_version_that_is_not_a_whole_number( string $version ): void {
+		$this->expectException( \InvalidArgumentException::class );
+
+		new AddonList( $version, new Registrations() );
+	}
 }
