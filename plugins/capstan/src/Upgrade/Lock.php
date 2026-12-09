@@ -17,8 +17,9 @@ namespace Capstan\Upgrade;
  * starting, so that the step can be recorded as failed.
  *
  * A lock that was taken over may have belonged to a run that was slow and not dead. Holding the lock
- * is therefore no proof of being alone, and the version is never moved on the strength of it: see
- * VersionStore::advance().
+ * is therefore no proof of being alone, and nothing is written on the strength of it. The version
+ * moves only from the value its mover names, and a remembered failure is replaced or removed only
+ * while it is the one its writer read: see VersionStore::advance() and FailureStore.
  */
 interface Lock {
 

@@ -33,8 +33,11 @@ final class Tables {
 	 * @throws \InvalidArgumentException When the name is not lower-case letters, digits and underscores.
 	 */
 	public function name( string $table ): string {
-		// A table name cannot be a placeholder's value in every query, so only a safe one is ever built.
-		if ( 1 !== preg_match( '/^[a-z][a-z0-9_]*$/', $table ) ) {
+		/*
+		 * A table name cannot be a placeholder's value in every query, so only a safe one is ever built.
+		 * The pattern ends in \z and not in $, which would also accept a name that ends in a newline.
+		 */
+		if ( 1 !== preg_match( '/\A[a-z][a-z0-9_]*\z/', $table ) ) {
 			throw new \InvalidArgumentException( 'A table name holds lower-case letters, digits and underscores, and starts with a letter.' );
 		}
 		return $this->prefix . 'capstan_' . $table;

@@ -28,6 +28,11 @@ use Capstan\Storage\Tables;
  * - A step that did not finish is remembered: its number and the time, and never what it raised.
  *   That covers a step that raised, a step whose version could not be stored, and a run that died,
  *   which the next request learns of from the lock it left behind.
+ * - What is remembered is replaced only by a later failure: of a later step, or of the same step at a
+ *   later time. It is written by FailureStore::remember() and removed by FailureStore::forget(),
+ *   which name the record they replace and apply only while that is still what is stored. A request
+ *   that was taken for dead therefore cannot put its own failure, of a step that another request
+ *   has since finished, in place of that request's later one, and cannot remove a record it never saw.
  * - Nothing is tried again sooner than RETRY_AFTER seconds after a failed attempt.
  * - Only a request that holds the lock starts a step, and it reads the version and the remembered
  *   failure again once it holds it, so two requests that both saw an old version, or both saw that
@@ -41,6 +46,14 @@ final class Upgrader {
 	 * How long after a failed attempt the next one may start, in seconds (decision 72).
 	 */
 	public const RETRY_AFTER = 900;
+
+	/**
+	 * How many times one failure is offered to the record before this request gives up on storing it.
+	 *
+	 * An offer is turned down only when another request wrote to the record in the moment between
+	 * this request's read of it and its write. This request then reads again and decides again.
+	 */
+	private const OFFERS = 3;
 
 	/**
 	 * The steps, keyed by number, from 1 with no gaps.
@@ -117,6 +130,10 @@ final class Upgrader {
 		try {
 			$claim = $this->lock->acquire();
 		} catch ( \Throwable $error ) {
+			/*
+			 * This version may have come from a cache, so the step named may have finished since. The
+			 * record is written only in place of an earlier failure, so one of a later step stays.
+			 */
 			return $this->fail( $stored, $stored + 1, $error );
 		}
 		if ( ! $claim->held ) {
@@ -149,8 +166,8 @@ final class Upgrader {
 
 		$failure = $this->standing( $recalled, $stored );
 		if ( null !== $recalled && null === $failure ) {
-			// It is about a step that has since finished.
-			$this->failures->forget();
+			// It is about a step that has since finished. Only this record goes: one written since stays.
+			$this->failures->forget( $recalled );
 		}
 
 		$settled = $this->settled( $stored );
@@ -168,13 +185,11 @@ final class Upgrader {
 				null !== $claim->step && $claim->step > $stored ? $claim->step : $stored + 1,
 				$claim->since ?? $this->clock->now()
 			);
-			if ( null === $failure || $died->at >= $failure->at ) {
-				try {
-					$this->failures->remember( $died );
-				} catch ( \Throwable $error ) {
-					return Outcome::failed( $stored, $died, $error );
-				}
-				$failure = $died;
+			try {
+				// A later failure than the run's last renewal stays, and is then what holds the next attempt back.
+				$failure = $this->record( $died );
+			} catch ( \Throwable $error ) {
+				return Outcome::failed( $stored, $died, $error );
 			}
 		}
 		if ( null !== $failure && ! $this->due( $failure ) ) {
@@ -210,7 +225,8 @@ final class Upgrader {
 			}
 
 			if ( null !== $failure ) {
-				$this->failures->forget();
+				// Only the record this request read or wrote goes. One that another request wrote since stays.
+				$this->failures->forget( $failure );
 				$failure = null;
 			}
 		}
@@ -263,7 +279,10 @@ final class Upgrader {
 	}
 
 	/**
-	 * Remembers that a step did not finish, and reports the run as failed.
+	 * Remembers that a step did not finish, unless a later failure is remembered, and reports the
+	 * run as failed.
+	 *
+	 * The outcome names this run's own failure, whichever is remembered.
 	 *
 	 * @param int        $version The site's schema version, which the failure did not move.
 	 * @param int        $step    The step that did not finish.
@@ -272,11 +291,58 @@ final class Upgrader {
 	private function fail( int $version, int $step, \Throwable $error ): Outcome {
 		$failure = new Failure( $step, $this->clock->now() );
 		try {
-			$this->failures->remember( $failure );
+			$this->record( $failure );
 		} catch ( \Throwable ) {
 			// It could not be stored either. This request still reports it, and the next one starts afresh.
 			return Outcome::failed( $version, $failure, $error );
 		}
 		return Outcome::failed( $version, $failure, $error );
+	}
+
+	/**
+	 * Remembers a failure, unless the site remembers a later one, and says which is remembered now.
+	 *
+	 * Nothing this request read earlier decides it: not the version, not an earlier read of the
+	 * record, and not the lock, which another request may have taken over. The record is read here,
+	 * the failure is compared with what was read, and the write applies only while that is still
+	 * what is stored. When it is not, another request has written, and this one reads and compares again.
+	 *
+	 * @param Failure $failure The step that did not finish, and when.
+	 * @return Failure What the site remembers now: the failure given, or the later one that stays.
+	 * @throws \RuntimeException When the failure could not be stored.
+	 */
+	private function record( Failure $failure ): Failure {
+		for ( $offer = 0; $offer < self::OFFERS; ++$offer ) {
+			$kept = $this->failures->reload();
+			if ( null !== $kept && ! $this->is_later( $failure, $kept ) ) {
+				return $kept;
+			}
+			if ( $this->failures->remember( $failure, $kept ) ) {
+				return $failure;
+			}
+		}
+		throw new \RuntimeException( 'The failed upgrade step could not be stored.' );
+	}
+
+	/**
+	 * Whether a failure is later than the one the site remembers, and so replaces it.
+	 *
+	 * A step runs only after the step before it has finished, so a failure of a later step is the
+	 * later failure, whatever the two times say. A failure of an earlier step is about a step that
+	 * has finished, so it says nothing now. It comes from a request that another one overtook, or
+	 * from one that named its step from a cached version.
+	 *
+	 * Two failures of the same step are told apart by their times. One with the same time is the
+	 * same record, and is not written again. A remembered time further ahead than the wait itself
+	 * is not believed, as in due(), or one bad date would keep every later failure of the step out.
+	 *
+	 * @param Failure $failure The failure to remember.
+	 * @param Failure $kept    What the site remembers.
+	 */
+	private function is_later( Failure $failure, Failure $kept ): bool {
+		if ( $failure->step !== $kept->step ) {
+			return $failure->step > $kept->step;
+		}
+		return $failure->at > $kept->at || $kept->at > $this->clock->now() + self::RETRY_AFTER;
 	}
 }
