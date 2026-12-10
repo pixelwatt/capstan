@@ -33,6 +33,8 @@ npm run check:contract     # lists every route that now lacks a method
 
 Then add or change the service methods by hand until the check passes. A contract sync is its own brief and its own pull request.
 
+The same command also checks that every path in `tests/contract/not-yet-served.txt` is a contract test file. A sync that brings a new test file adds it to that list, unless the site already passes it. See "The contract tests" below.
+
 A version that ends in `-draft` was copied from a checkout that was not at a clean tag. Replace it with a tagged version before any release.
 
 ## The specs
@@ -63,15 +65,69 @@ The agent definitions are in `.claude/agents/`. Each sets its model, and the two
 
 Sessions that run in the cloud have no Docker, so they cannot start WordPress. They run `composer check` and `npm run check:contract`, and CI runs the rest. A brief that needs WordPress running while it is being built is better done in a local session.
 
+## Tests that need WordPress
+
+`npm run env:start` starts one WordPress with the four plugins active, through wp-env. `.wp-env.json` sets it up, and a `.wp-env.override.json`, which git ignores, changes the WordPress version, the PHP version or `multisite` for one machine. Everything below runs against that WordPress. After `multisite` changes in an override, make the site again with `npx wp-env cleanup` and `npm run env:start`: wp-env does not turn a network back into a single site.
+
+### The integration suite
+
+`npm run test:integration` runs the tests under `tests/php/Integration/` inside the WordPress container, once on a single site and once on multisite. `npm run test:integration:single` and `npm run test:integration:multisite` run one of the two.
+
+- **It has a database of its own**, on the site's database server: `capstan_tests`, and `capstan_tests_multisite` for the multisite run. Each run drops it and makes it again, so WordPress is installed and Capstan upgrades from nothing every time. The site's own database is never touched.
+- **WordPress loads the four plugins itself**, from its plugins folder, and each plugin loads its own classes. The bootstrap stops the run if that is not so.
+- **wp-env mounts `tests/` and `vendor/` in the container, and nothing else of the repository.** They sit below `wp-content/capstan-tests/`, where `tests/wp-env/htaccess` refuses every request from a browser. So the suite's PHPUnit configuration is `tests/php/Integration/phpunit.xml.dist`.
+- **The multisite run adds a second site** before the first test. `Sites::second()` gives its id, and `TestCase::second_site()` skips a test on a single site.
+- **`TestCase`** is the base of every test. WordPress's own test case wraps each test in a transaction and rolls it back.
+- **`CommittingTestCase`** is the base of a test about two requests at once. It commits what it writes, and puts the options of Capstan and its addons back afterwards. `as_another_request()` runs a callback on a second database connection with an object cache of its own, which is what a second request has. Code that reads the global `$wpdb` uses that connection while the callback runs.
+
+### The test addon
+
+`plugins/capstan-test-addon` supplies what `contract/tests/README.md` asks for: callers, and the known records a run starts from. It creates users and records, so it must never run on a live site. Four things hold that (settled on issue #2):
+
+1. **It loads only where WordPress reports a `local` environment.** Anywhere else it is switched off, as decision 77 means it: the plugin stays active and does nothing, and people who can manage plugins see a notice that says to delete it.
+2. **Nothing it does has an address on the web.** It adds two WP-CLI commands and no route, screen or form. It adds no way to sign in.
+3. **It deletes nothing, and adds only to a site that holds none of the records it makes.** `wp capstan-test seed` refuses on a site that holds records it did not make, and on a site it has seeded already.
+4. **It is never part of a release.**
+
+| Command | What it does |
+| --- | --- |
+| `wp capstan-test seed` | Creates each caller's WordPress user and the known records, through Capstan's services, and prints the callers' names and the records' ids as JSON |
+| `wp capstan-test callers` | Starts a real WordPress session for each caller and prints its request headers as JSON: the logged-in cookie and the REST nonce. The output signs in as each caller, so it stays out of logs. |
+
+A fixture is a class under `src/Fixtures/` that makes some callers and records, and `Fixtures::all()` lists them in order. **Each brief adds a fixture for the callers and records it introduces.** Of the six callers the contract tests ask for, only the site admin exists so far.
+
+### The reset
+
+No plugin deletes Capstan's records. `npm run env:reset` puts the site back to the known set from outside WordPress: `wp-env reset` empties the database, installs WordPress again and activates the plugins, Capstan upgrades from nothing on its first load, and then the seed adds the known callers and records.
+
+### The contract tests
+
+`npm run contract:test` resets the site, checks that WordPress accepts each caller's session, and runs the contract's own suite over HTTP, starting at the site's discovery address. It needs the contract's tools once: `npm --prefix contract ci`. The id of each known record reaches the suite in a variable named for it, so the record `sample_org` is `CAPSTAN_SAMPLE_ORG`.
+
+The site cannot pass every contract test until every route is built. `tests/contract/not-yet-served.txt` lists the test files it cannot pass yet, and the run fails when:
+
+- a file that is not on the list fails,
+- a file on the list passes, so **the brief that serves a route takes its test file off the list in the same pull request**,
+- a file that is not on the list ran no test at all.
+
+The list only shrinks. A path is added only when a contract sync brings a test file that is new to the contract, and CI holds a pull request to that with `node bin/check-not-yet-served.mjs <base>`.
+
+The contract's test client sends a bearer token and cannot send a session yet. That changes in the `capstan-contract` repository first. Until then no contract test signs in.
+
 ## Checks in CI
 
 | Job | What it runs |
 | --- | --- |
-| Contract | `npm run check:contract` and the contract's own checks |
+| Contract | `npm run check:contract` and the contract's own checks. On a pull request, also that nothing was added to `tests/contract/not-yet-served.txt` |
 | Coding standards and static analysis | `composer lint` and `composer analyse` on PHP 8.1 |
 | Unit tests | `composer test` on every PHP version from 8.1 to 8.6 |
-| WordPress | Starts WordPress with the four plugins and checks that they activate, on the oldest supported pair (PHP 8.1, WordPress 7.0) and the newest |
+| Versions to test | Works out the pairs of WordPress and PHP for the next job, with `bin/ci-matrix.mjs`. It reads WordPress's releases and its PHP compatibility table from WordPress.org, so it fails when they cannot be read |
+| WordPress | For each pair, on a single site and on multisite: starts WordPress with the four plugins, checks that they activate, runs the integration suite, resets the site and runs the contract tests, and checks that nothing was written to the debug log |
 | CI passed | Passes only when every job above succeeded. A new job must be added to its `needs` list |
+
+The pairs are WordPress 7.0 and the two newest releases, and PHP 8.1 to the newest. Not every pair runs. Every PHP version runs on the newest WordPress, and each older WordPress runs on PHP 8.1 and on the newest PHP that WordPress lists as compatible with it. The list of PHP versions is in `bin/ci-matrix.mjs`, and in the unit job of `.github/workflows/ci.yml`: add a new PHP release to both.
+
+The WordPress releases are looked up when CI runs, so `main` can fail on the day a release breaks something, with no commit of ours to blame.
 
 ## Branch rules
 
@@ -90,11 +146,11 @@ Each of these arrives with the first brief that needs it.
 
 | Missing | Arrives with |
 | --- | --- |
-| The integration test suite, run on a single site and on multisite, across PHP and WordPress versions | The first brief that stores data |
-| The contract tests in CI, run against the WordPress that CI starts | The first brief that serves a route |
 | A build for scripts and styles (`@wordpress/scripts`, TypeScript) | The first brief with a dashboard screen |
 | Browser tests with accessibility checks (Playwright and axe) | The same brief |
 | Plugin Check, and each plugin's `readme.txt` | The release packaging brief |
+| A release build, with a check that the test addon is in no release | The same brief |
+| Contract tests that sign in. The contract's test client has to send a session first | A change to `capstan-contract`, then a contract sync |
 | Bundled libraries, such as Action Scheduler, and how they ship in a release zip | The first brief with background work |
 | Mood Ring, the admin interface library, as a pinned copy | Before the first brief with an admin screen. It is built in its own repository first. |
 | Stylelint, with the rules in Frontend styles | The first brief with a stylesheet |

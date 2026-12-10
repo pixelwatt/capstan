@@ -27,12 +27,14 @@ Stop, and say what you found in the issue or the pull request, when:
 contract/                     pinned copy of the capstan-contract repository (never edit)
 docs/specs/                   snapshots of the three specs (never edit)
 docs/                         how the repository works, and the log of misses
-bin/                          generate-records, check-contract, sync-contract
+bin/                          generate-records, check-contract, sync-contract, reset-site, contract-tests, ci-matrix
 plugins/capstan/              the core plugin              namespace Capstan\
 plugins/helm/                 the directory addon          namespace Helm\
 plugins/capstan-events/       the events addon             namespace Capstan\Events\
 plugins/capstan-test-addon/   registers one of everything  namespace Capstan\TestAddon\
 tests/php/Unit/               tests that need no WordPress
+tests/php/Integration/        tests that run inside WordPress, on a single site and on multisite
+tests/contract/               the contract test files the site cannot pass yet
 ```
 
 Inside each plugin, `src/` follows PSR-4 and `src/Contracts/` holds what other code may depend on:
@@ -53,7 +55,9 @@ Inside each plugin, `src/` follows PSR-4 and `src/Contracts/` holds what other c
 | `npm run records` | Regenerate the record classes | |
 | `npm run contract:verify` | The contract's own checks | Network, the first time |
 | `npm run env:start` | A local WordPress with the four plugins active | Docker |
-| `npm run contract:test` | The contract tests against a running site. See `contract/tests/README.md`. | A running site |
+| `npm run test:integration` | The integration suite, inside that WordPress: once on a single site, once on multisite | A running site |
+| `npm run env:reset` | Empties the site's database and adds the known callers and records again | A running site |
+| `npm run contract:test` | Resets the site, then runs the contract tests against it, held to `tests/contract/not-yet-served.txt` | A running site |
 
 Run `composer check` and `npm run check:contract` before you say a change is finished.
 
@@ -113,6 +117,8 @@ Each of these comes from the Architecture rules, Permissions or Multisite sectio
 - One brief is one issue, one branch (`brief/<issue number>-<short-name>`) and one pull request.
 - Keep to the brief. If you find something else that is wrong, open an issue for it.
 - **A new CI job goes in the `needs` list of the `CI passed` job.** The branch ruleset requires only that one check, so a job that is not in the list can fail without blocking a merge.
+- **A brief adds the callers and records it introduces to the test addon**, as a fixture in `plugins/capstan-test-addon/src/Fixtures/`. A fixture reaches Capstan's records through services. No plugin deletes Capstan's records: `npm run env:reset` empties the test site from outside WordPress.
+- **A brief that serves a route takes its contract test file off `tests/contract/not-yet-served.txt`** in the same pull request. That list only shrinks. `docs/README.md` says how the tests that need WordPress run.
 - **A brief that adds an upgrade step needs the integration suite first.** CAP-02 (issue #2) is merged before any step ships, and each step is tested there: run twice, and from every earlier schema.
 - **A pull request's description is true at its head commit.** The session that pushes last brings its checks, and what it says is tested, up to date.
 - Each issue carries a label that says which model does it: `model:fable`, `model:opus` or `model:sonnet`.

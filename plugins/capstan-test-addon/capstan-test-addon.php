@@ -22,7 +22,7 @@ define( 'CAPSTAN_TEST_ADDON_VERSION', '0.1.0' );
 define( 'CAPSTAN_TEST_ADDON_PLUGIN_FILE', __FILE__ );
 
 /*
- * Classes live under src/ and follow PSR-4, so the plugin installs from a release zip with no build step.
+ * Classes live under src/ and follow PSR-4, as in the other plugins. This one is never part of a release.
  */
 spl_autoload_register(
 	static function ( string $class_name ): void {
@@ -36,3 +36,21 @@ spl_autoload_register(
 		}
 	}
 );
+
+/*
+ * The test addon creates callers and records, so it runs only where WordPress reports a local
+ * environment. Anywhere else it is switched off: the plugin stays active and this file stops here,
+ * before anything is registered. All it leaves is a notice that says so.
+ */
+if ( ! Capstan\TestAddon\Environment::allows( wp_get_environment_type() ) ) {
+	add_action( 'admin_notices', array( Capstan\TestAddon\SwitchedOff::class, 'render' ) );
+	return;
+}
+
+/*
+ * Callers and the known records are supplied by WP-CLI commands and by nothing else, so reaching
+ * them takes a shell on the server and never a request to the site.
+ */
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	WP_CLI::add_command( 'capstan-test', Capstan\TestAddon\Cli\Command::class );
+}

@@ -4,6 +4,14 @@ parameters:
 	paths:
 		- plugins
 		- tests/php
+	scanFiles:
+		# WordPress's test library, for the integration suite, and WP-CLI, for the test addon's commands.
+		- vendor/php-stubs/wordpress-tests-stubs/wordpress-tests-stubs.php
+		- vendor/php-stubs/wp-cli-stubs/wp-cli-stubs.php
+	bootstrapFiles:
+		- tests/phpstan/bootstrap.php
+	dynamicConstantNames:
+		- LOGGED_IN_COOKIE
 	excludePaths:
 		- */vendor/*
 		- */node_modules/*
