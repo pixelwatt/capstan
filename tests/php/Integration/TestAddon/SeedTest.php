@@ -159,10 +159,11 @@ final class SeedTest extends TestCase {
 	}
 
 	/**
-	 * On a single site there is no super admin to tell apart, and the site admin cannot do what only
-	 * a network can grant: it is an administrator and holds no capability a network adds.
+	 * The site admin is an administrator, with no other role, and cannot do what only a network can
+	 * grant. On a single site, where every administrator counts as a super admin, this is what tells
+	 * the two apart; on a network the test above says more.
 	 */
-	public function test_on_a_single_site_the_site_admin_is_an_administrator_and_nothing_more(): void {
+	public function test_the_site_admin_is_an_administrator_and_holds_no_network_capability(): void {
 		$known = ( new Seeder( Fixtures::all() ) )->seed();
 		$user  = get_user_by( 'login', $known->callers()[ SiteAdmin::NAME ] );
 		$this->assertInstanceOf( \WP_User::class, $user );

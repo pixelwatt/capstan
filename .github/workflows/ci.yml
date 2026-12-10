@@ -189,9 +189,10 @@ jobs:
         env:
           SITE: ${{ matrix.site }}
         run: npm run "test:integration:$SITE"
-      # The reset puts the site back to the same known set, and removes what a run left behind. And
-      # the integration step fails a run in which no test ran, against this WordPress.
-      - name: The reset, and the integration runner
+      # The reset puts the site back to the same known set, and removes what a run left behind. The
+      # integration step fails a run in which no test ran, against this WordPress. And the site
+      # refuses every request for tests/ and vendor/, which wp-env mounts below its web root.
+      - name: The site tests
         run: npm run test:site
       # Resets the site to the known callers and records, then runs the contract's suite over HTTP.
       # tests/contract/not-yet-served.txt names the test files the site cannot pass yet.
