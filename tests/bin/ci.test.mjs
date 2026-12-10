@@ -33,7 +33,7 @@ test('the WordPress job runs, for each pair of the matrix, the integration suite
   assert.equal(job.strategy['fail-fast'], false);
   const steps = runs('wordpress');
   assert.match(steps, /npm run "test:integration:\$SITE"/);
-  assert.match(steps, /npm run test:reset/);
+  assert.match(steps, /npm run test:site/);
   assert.match(steps, /npm run contract:test/);
   assert.ok(job.steps.every((step) => step['continue-on-error'] !== true), 'No step may fail quietly.');
 });

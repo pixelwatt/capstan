@@ -69,6 +69,20 @@ final class GuardTest extends CommittingTestCase {
 	}
 
 	/**
+	 * A site that declares no environment type, as most live sites do, is reported as production by
+	 * WordPress, and the test addon is switched off there: the guard's main case.
+	 */
+	public function test_a_site_that_declares_no_environment_is_switched_off(): void {
+		$found = Request::run( 'test-addon', '/', null, true );
+
+		$this->assertSame( 'production', $found['environment'], 'WordPress reports production for a site that declares nothing.' );
+		$this->assertTrue( $found['loaded'] );
+		$this->assertSame( array(), $found['commands'], 'It added no command.' );
+		$this->assertSame( array( 'admin_notices' ), $found['hooks'], 'It added nothing but its notice.' );
+		$this->assertTrue( $found['active'] );
+	}
+
+	/**
 	 * On a network, the second site is held to the same guard.
 	 */
 	public function test_on_the_second_site_it_is_switched_off_in_production(): void {

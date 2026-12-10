@@ -23,6 +23,7 @@ use Capstan\Upgrade\OptionLock;
 use Capstan\Upgrade\OptionVersionStore;
 use Capstan\Upgrade\Outcome;
 use Capstan\Upgrade\SchemaNotCurrent;
+use Capstan\Upgrade\Steps;
 use Capstan\Upgrade\Upgrader;
 
 /**
@@ -210,8 +211,8 @@ final class PerSiteTest extends CommittingTestCase {
 		$this->assertSame( $this->second, $second['blog'] );
 		$this->assertSame( SchemaNotCurrent::class, $second['refusal'], 'The second site is ahead of the code.' );
 		$this->assertNotSame( SchemaNotCurrent::class, $first['refusal'], 'The first site is current.' );
-		$this->assertSame( '5', Rows::get( 'capstan_schema_version', $this->second ), 'No load moved it.' );
-		$this->assertNull( Rows::get( 'capstan_schema_version', Sites::first() ) );
+		$this->assertSame( '5', Rows::get( 'capstan_schema_version', $this->second ), 'No load moved a version ahead of the code.' );
+		$this->assertSame( self::shipped(), self::version_of( Sites::first() ), 'The first site upgraded on its own load, to the version the code ships.' );
 	}
 
 	/**
@@ -233,5 +234,34 @@ final class PerSiteTest extends CommittingTestCase {
 		$found = Request::run( 'schema', Sites::SECOND_PATH );
 
 		$this->assertNotSame( SchemaNotCurrent::class, $found['refusal'] );
+		$this->assertSame( self::shipped(), self::version_of( $this->second ) );
+	}
+
+	/**
+	 * After an update, a site upgrades on its own first load, and no other site's version moves.
+	 * Both sites start from a schema with no step run, and only the second is loaded.
+	 */
+	public function test_a_site_upgrades_on_its_own_first_load_and_no_other_site_moves(): void {
+		Request::run( 'schema', Sites::SECOND_PATH );
+
+		$this->assertSame( self::shipped(), self::version_of( $this->second ), 'The second site is at the version the code ships.' );
+		$this->assertNull( Rows::get( 'capstan_schema_version', Sites::first() ), 'The first site, which was not loaded, has not moved.' );
+	}
+
+	/**
+	 * The schema version this copy of Capstan ships: the number of its last step.
+	 */
+	private static function shipped(): int {
+		return count( Steps::all() );
+	}
+
+	/**
+	 * A site's stored schema version, as the database holds it. A site with no row is at 0.
+	 *
+	 * @param int $site The site.
+	 */
+	private static function version_of( int $site ): int {
+		$stored = Rows::get( 'capstan_schema_version', $site );
+		return null === $stored ? 0 : (int) $stored;
 	}
 }

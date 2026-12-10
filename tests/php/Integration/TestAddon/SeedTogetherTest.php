@@ -147,6 +147,16 @@ final class SeedTogetherTest extends CommittingTestCase {
 	}
 
 	/**
+	 * A site that declares no environment type is not local, so the seed refuses and makes nothing.
+	 */
+	public function test_a_seed_where_the_site_declares_no_environment_makes_nothing(): void {
+		$found = Request::run( 'seed', '/', null );
+
+		$this->assertNotNull( $found['refused'], 'The seed refused.' );
+		$this->assertSame( $this->logins, $this->logins(), 'No user was made.' );
+	}
+
+	/**
 	 * The same request seeds where the site is local, so the refusal above is the environment's.
 	 */
 	public function test_a_seed_where_the_site_is_local_makes_the_callers(): void {
