@@ -58,11 +58,60 @@ if ( WP_CLI ) {
 	require __DIR__ . '/wp-cli-stand-in.php';
 }
 
+/**
+ * How many callbacks each hook has now, by name.
+ *
+ * @return array<string, int>
+ */
+function capstan_request_hook_counts(): array {
+	$counts = array();
+	foreach ( $GLOBALS['wp_filter'] as $hook => $wp_hook ) {
+		$counts[ (string) $hook ] = array_sum( array_map( 'count', $wp_hook->callbacks ) );
+	}
+	return $counts;
+}
+
+/*
+ * The hooks that gained a callback while the test addon's file loaded, whoever's the callback is:
+ * WordPress fires plugin_loaded after each plugin's file, so the counts after the plugin before it,
+ * or after the must-use plugins, are the counts before it.
+ */
+$GLOBALS['capstan_hooks_before']   = array();
+$GLOBALS['capstan_hooks_by_addon'] = array();
+
 /*
  * The same plugins as the suite, active the same way: the suite's bootstrap answers for the option,
  * so the database holds no list of them.
  */
 $GLOBALS['wp_filter'] = array(
+	'muplugins_loaded'          => array(
+		PHP_INT_MAX => array(
+			array(
+				'function'      => static function (): void {
+					$GLOBALS['capstan_hooks_before'] = capstan_request_hook_counts();
+				},
+				'accepted_args' => 0,
+			),
+		),
+	),
+	'plugin_loaded'             => array(
+		PHP_INT_MAX => array(
+			array(
+				'function'      => static function ( string $plugin ): void {
+					$now = capstan_request_hook_counts();
+					if ( str_ends_with( wp_normalize_path( $plugin ), '/capstan-test-addon/capstan-test-addon.php' ) ) {
+						foreach ( $now as $hook => $count ) {
+							if ( $count > ( $GLOBALS['capstan_hooks_before'][ $hook ] ?? 0 ) ) {
+								$GLOBALS['capstan_hooks_by_addon'][] = $hook;
+							}
+						}
+					}
+					$GLOBALS['capstan_hooks_before'] = $now;
+				},
+				'accepted_args' => 1,
+			),
+		),
+	),
 	'pre_option_active_plugins' => array(
 		10 => array(
 			array(
@@ -83,12 +132,13 @@ require ABSPATH . 'wp-settings.php';
 $capstan_noise = (string) ob_get_clean();
 
 /**
- * The hooks that have a callback from the test addon, by name.
+ * The hooks the test addon added to, by name: those that gained a callback while its file loaded,
+ * and those that hold a callback of its own now.
  *
  * @return list<string>
  */
 function capstan_request_test_addon_hooks(): array {
-	$found = array();
+	$found = $GLOBALS['capstan_hooks_by_addon'];
 	foreach ( $GLOBALS['wp_filter'] as $hook => $wp_hook ) {
 		foreach ( $wp_hook->callbacks as $callbacks ) {
 			foreach ( $callbacks as $callback ) {
@@ -107,7 +157,9 @@ function capstan_request_test_addon_hooks(): array {
 			}
 		}
 	}
-	return array_values( array_unique( $found ) );
+	$found = array_values( array_diff( array_unique( $found ), array( 'plugin_loaded', 'muplugins_loaded' ) ) );
+	sort( $found );
+	return $found;
 }
 
 $capstan_found = array(

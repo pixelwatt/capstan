@@ -13,7 +13,8 @@ import { judge, grown, listProblems, parseList, LIST } from '../../bin/not-yet-s
 const FILES = ['tests/rules/a.test.ts', 'tests/rules/b.test.ts', 'tests/rules/c.test.ts'];
 const passed = (n = 2) => ({ passed: n, failed: 0, broken: false });
 const failed = (n = 1) => ({ passed: 1, failed: n, broken: false });
-const broken = () => ({ passed: 0, failed: 0, broken: true });
+// A file whose run broke after some of its tests passed, so that only the broken flag says so.
+const broken = () => ({ passed: 1, failed: 0, broken: true });
 const empty = () => ({ passed: 0, failed: 0, broken: false });
 
 function run(listed, results) {

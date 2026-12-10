@@ -116,6 +116,8 @@ final class SeedTogetherTest extends CommittingTestCase {
 		$this->assertTrue( $between->ran, 'Seed a ran between b\'s check and its mark.' );
 		$this->assertNull( $a, 'Seed a got the site.' );
 		$this->assertNotNull( $b, 'Seed b refused.' );
+		$known = $this->as_another_request( static fn () => Seeder::known(), 'after' );
+		$this->assertArrayHasKey( 'site_admin', $known->callers(), 'What seed a made is still what the site knows: seed b wrote nothing over it.' );
 	}
 
 	/**

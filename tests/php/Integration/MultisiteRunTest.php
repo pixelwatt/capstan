@@ -29,7 +29,11 @@ final class MultisiteRunTest extends TestCase {
 	 */
 	public function test_the_multisite_run_has_a_second_site_of_its_own(): void {
 		global $wpdb;
-		$second = $this->second_site();
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'This test is for the multisite run.' );
+		}
+		$second = Sites::second();
+		$this->assertNotNull( $second, 'The multisite run added a second site.' );
 
 		$this->assertNotSame( Sites::first(), $second );
 		$this->assertInstanceOf( \WP_Site::class, get_site( $second ) );
@@ -48,6 +52,16 @@ final class MultisiteRunTest extends TestCase {
 		restore_current_blog();
 
 		$this->assertTrue( $active );
+	}
+
+	/**
+	 * The run is not an install in progress. While WordPress is installing, get_option() and the
+	 * options cache behave as they do on no real request, so a test of a rule about the cache, such
+	 * as reload() past a warm cache, could not fail. Adding the second site must leave the run as it
+	 * found it.
+	 */
+	public function test_the_run_is_not_an_install_in_progress(): void {
+		$this->assertFalse( wp_installing() );
 	}
 
 	/**

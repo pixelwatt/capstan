@@ -134,7 +134,8 @@ final class OptionLockTest extends CommittingTestCase {
 
 	/**
 	 * Two connections race for a stale lock, each reading it stale before the other takes it over:
-	 * one wins.
+	 * one wins. The other request runs just before this one's UPDATE, which is how a lock is taken
+	 * over, so both have read the stale lock.
 	 */
 	public function test_of_two_requests_racing_for_a_stale_lock_one_wins(): void {
 		$this->dead_run( 3, self::T0 );
@@ -146,7 +147,8 @@ final class OptionLockTest extends CommittingTestCase {
 			self::OPTION,
 			function () use ( $a, &$a_claim ): void {
 				$a_claim = $this->acquire_in( $a, 'a' );
-			}
+			},
+			'UPDATE'
 		);
 		try {
 			$b_claim = $this->acquire_in( $b, 'b' );

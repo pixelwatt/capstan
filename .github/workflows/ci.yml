@@ -154,6 +154,9 @@ jobs:
         env:
           SITE: ${{ matrix.site }}
         run: npm run "test:integration:$SITE"
+      # The reset puts the site back to the same known set, and removes what a run left behind.
+      - name: The reset
+        run: npm run test:reset
       # Resets the site to the known callers and records, then runs the contract's suite over HTTP.
       # tests/contract/not-yet-served.txt names the test files the site cannot pass yet.
       - name: The contract tests

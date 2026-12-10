@@ -192,7 +192,8 @@ final class StepsTest extends CommittingTestCase {
 	}
 
 	/**
-	 * The check fails a step that adds a row each time it runs.
+	 * The check fails a step that changes a row each time it runs, and leaves the table's definition
+	 * as it was.
 	 */
 	public function test_the_check_fails_a_step_that_changes_data_when_run_again(): void {
 		$steps    = $this->safe_steps();
@@ -200,7 +201,7 @@ final class StepsTest extends CommittingTestCase {
 			static function ( Tables $tables ): void {
 				global $wpdb;
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A step of the test's own.
-				$wpdb->query( $wpdb->prepare( 'INSERT INTO %i (label) VALUES (%s)', $tables->name( 'probe_one' ), 'again' ) );
+				$wpdb->query( $wpdb->prepare( 'UPDATE %i SET label = CONCAT(label, %s) WHERE id = 1', $tables->name( 'probe_one' ), 'x' ) );
 			}
 		);
 
@@ -258,7 +259,9 @@ final class StepsTest extends CommittingTestCase {
 				static function ( Tables $tables ): void {
 					global $wpdb;
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange -- A step of the test's own.
-					$wpdb->query( $wpdb->prepare( 'CREATE TABLE IF NOT EXISTS %i (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, label VARCHAR(20) NOT NULL)', $tables->name( 'probe_one' ) ) );
+					$wpdb->query( $wpdb->prepare( 'CREATE TABLE IF NOT EXISTS %i (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, label VARCHAR(200) NOT NULL)', $tables->name( 'probe_one' ) ) );
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A step of the test's own.
+					$wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO %i (id, label) VALUES (1, %s)', $tables->name( 'probe_one' ), 'first' ) );
 				}
 			),
 			2 => self::step(
