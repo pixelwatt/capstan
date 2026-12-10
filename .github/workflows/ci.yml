@@ -18,6 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The whole history, so that the list of contract tests not yet served can be compared with the base branch.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -26,8 +29,16 @@ jobs:
             package-lock.json
             contract/package-lock.json
       - run: npm ci
-      # Records match the schemas, service methods match the routes, contract/ matches its manifest.
+      # Records match the schemas, service methods match the routes, contract/ matches its manifest,
+      # and every path in tests/contract/not-yet-served.txt is a contract test file.
       - run: npm run check:contract
+      # The rules of bin/ci-matrix.mjs and of the list of contract tests not yet served.
+      - run: npm run test:bin
+      - name: The list of contract tests not yet served only shrinks
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: node bin/check-not-yet-served.mjs "$BASE"
       # The contract's own checks, so that a bad sync cannot pass.
       - run: npm run contract:verify
 
@@ -64,35 +75,73 @@ jobs:
       - uses: ramsey/composer-install@v3
       - run: composer test
 
+  matrix:
+    name: Versions to test
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Every PHP version on the newest WordPress, and each older WordPress on PHP 8.1 and on the
+      # newest PHP that WordPress lists as compatible with it. Each on a single site and on multisite.
+      # The releases and the compatibility table are read from WordPress.org now, so this job fails
+      # when WordPress.org cannot be read.
+      - id: matrix
+        run: node bin/ci-matrix.mjs
+
   wordpress:
     name: WordPress ${{ matrix.name }}
+    needs: matrix
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        # The oldest supported pair and the newest. The integration suite, when it arrives,
-        # widens this to every PHP version and to WordPress 7.0 plus the two newest releases.
-        include:
-          - name: 7.0 on PHP 8.1
-            php: '8.1'
-            core: '"WordPress/WordPress#7.0-branch"'
-          - name: latest on PHP 8.5
-            php: '8.5'
-            core: 'null'
+      matrix: ${{ fromJSON(needs.matrix.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            contract/package-lock.json
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer:v2
+      # PHPUnit, for the integration suite. tests/ and vendor/ are mounted inside the WordPress
+      # container, and the suite runs there.
+      - uses: ramsey/composer-install@v3
       - run: npm ci
-      - name: Choose the WordPress and PHP versions
+      # Vitest, for the contract tests.
+      - run: npm --prefix contract ci
+      - name: Choose WordPress, PHP, and a single site or a network
         env:
           CORE: ${{ matrix.core }}
           PHP: ${{ matrix.php }}
+          SITE: ${{ matrix.site }}
         run: |
-          printf '{ "core": %s, "phpVersion": "%s" }\n' "$CORE" "$PHP" > .wp-env.override.json
+          if [ "$SITE" = multisite ]; then multisite=true; else multisite=false; fi
+          printf '{ "core": "%s", "phpVersion": "%s", "multisite": %s }\n' "$CORE" "$PHP" "$multisite" > .wp-env.override.json
+          cat .wp-env.override.json
       - run: npm run env:start
+      - name: WordPress and PHP are the versions asked for
+        env:
+          WORDPRESS: ${{ matrix.wordpress }}
+          PHP: ${{ matrix.php }}
+        run: |
+          wordpress="$(npx wp-env run cli wp core version | tr -d '\r')"
+          php="$(npx wp-env run cli php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;' | tr -d '\r')"
+          echo "WordPress $wordpress on PHP $php"
+          case "$wordpress" in
+            "$WORDPRESS"|"$WORDPRESS".*) ;;
+            *) echo "::error::WordPress is $wordpress, not $WORDPRESS"; exit 1 ;;
+          esac
+          [ "$php" = "$PHP" ] || { echo "::error::PHP is $php, not $PHP"; exit 1; }
       - name: The four plugins activate
         run: |
           active="$(npx wp-env run cli wp plugin list --status=active --field=name)"
@@ -100,11 +149,24 @@ jobs:
           for plugin in capstan helm capstan-events capstan-test-addon; do
             echo "$active" | tr -d '\r' | grep -qx "$plugin" || { echo "::error::$plugin is not active"; exit 1; }
           done
+      # In a database of its own, on the same server: a single site, or a network with a second site.
+      - name: The integration suite
+        env:
+          SITE: ${{ matrix.site }}
+        run: npm run "test:integration:$SITE"
+      # The reset puts the site back to the same known set, and removes what a run left behind. And
+      # the integration step fails a run in which no test ran, against this WordPress.
+      - name: The reset, and the integration runner
+        run: npm run test:site
+      # Resets the site to the known callers and records, then runs the contract's suite over HTTP.
+      # tests/contract/not-yet-served.txt names the test files the site cannot pass yet.
+      - name: The contract tests
+        run: npm run contract:test
       - name: Nothing was written to the debug log
         run: |
           if npx wp-env run cli test -s wp-content/debug.log; then
             npx wp-env run cli cat wp-content/debug.log
-            echo "::error::WordPress logged errors while the plugins loaded"
+            echo "::error::WordPress logged errors"
             exit 1
           fi
 
@@ -114,7 +176,7 @@ jobs:
     # passed. Add every new job to `needs`, or the ruleset will not wait for it.
     name: CI passed
     if: always()
-    needs: [contract, static, unit, wordpress]
+    needs: [contract, static, unit, matrix, wordpress]
     runs-on: ubuntu-latest
     steps:
       - name: Every job above succeeded

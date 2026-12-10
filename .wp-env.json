@@ -1,5 +1,6 @@
 {
 	"$schema": "https://schemas.wp.org/trunk/wp-env.json",
+	"testsEnvironment": false,
 	"core": "WordPress/WordPress#7.0-branch",
 	"phpVersion": "8.1",
 	"plugins": [
@@ -8,6 +9,11 @@
 		"./plugins/capstan-events",
 		"./plugins/capstan-test-addon"
 	],
+	"mappings": {
+		"wp-content/capstan-tests/.htaccess": "./tests/wp-env/htaccess",
+		"wp-content/capstan-tests/tests": "./tests",
+		"wp-content/capstan-tests/vendor": "./vendor"
+	},
 	"config": {
 		"WP_DEBUG": true,
 		"WP_DEBUG_LOG": true,

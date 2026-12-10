@@ -1,0 +1,18 @@
+# Contract test files that the WordPress site cannot pass yet, because a route or a record they
+# need is not built. One path on each line, relative to contract/. Text after a # is a note.
+#
+# This list only shrinks. `npm run contract:test` fails when:
+#
+#   - a file that is not on the list fails;
+#   - a file on the list passes, so the brief that serves its routes takes it off in the same
+#     pull request;
+#   - a file that is not on the list ran no test at all, as when the id of a known org is missing.
+#
+# A file is added only when a contract sync brings a test file that is new to the contract.
+# `node bin/check-not-yet-served.mjs <base>` holds a pull request to that.
+
+tests/rules/discovery.test.ts      # GET /discovery
+tests/rules/errors.test.ts         # GET /orgs/{id} and GET /me
+tests/rules/hidden-orgs.test.ts    # an org that is not active, among the known records
+tests/rules/paging.test.ts         # GET /documents
+tests/rules/public-fields.test.ts  # an active org, among the known records

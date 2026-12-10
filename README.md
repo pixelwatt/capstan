@@ -23,6 +23,8 @@ npm ci                    # the contract checks and the local WordPress
 composer check            # lint, analyse, test
 npm run check:contract    # hold the PHP to the pinned contract
 npm run env:start         # a local WordPress with the plugins active (needs Docker)
+npm run test:integration  # the tests that need WordPress, on a single site and on multisite
+npm run contract:test     # reset the site, then run the contract tests against it
 ```
 
 - [`AGENTS.md`](AGENTS.md) has the rules every change follows. It is written for the coding agents that do most of the work, and it applies to people too.

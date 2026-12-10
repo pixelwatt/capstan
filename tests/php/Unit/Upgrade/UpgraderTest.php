@@ -678,6 +678,25 @@ final class UpgraderTest extends TestCase {
 		$this->assertSame( 2, $outcome->failure?->step, 'The next step is the one that did not finish.' );
 		$this->assertSame( array(), $this->journal->runs );
 		$this->assertSame( 1, $versions->stored );
+		// Round five, follow-up 3 (choice 5): the failure is remembered, so the next request waits 15 minutes.
+		$this->assertEquals( new Failure( 2, self::T0 ), $this->failures->stored, 'Step 2 is remembered, at the time of the attempt.' );
+	}
+
+	/**
+	 * Round five, follow-up 3 (choice 5): because a lock that could not be written is remembered, the
+	 * next request inside 15 minutes tries no write and runs nothing.
+	 */
+	public function test_a_lock_that_could_not_be_written_makes_the_next_request_wait(): void {
+		$lock                 = new MemoryLock( $this->row, $this->clock );
+		$lock->acquire_raises = true;
+		$versions             = new MemoryVersionStore( 1 );
+		$this->request( $this->steps( 3 ), $versions, $lock )->run();
+
+		$this->clock->time = self::T0 + self::FIFTEEN_MINUTES - 1;
+		$later             = $this->request( $this->steps( 3 ), $versions )->run();
+
+		$this->assertSame( Outcome::WAITING, $later->state );
+		$this->assertSame( array(), $this->journal->runs );
 	}
 
 	/**
@@ -1146,5 +1165,20 @@ final class UpgraderTest extends TestCase {
 		$this->request( $this->steps( 3 ), new MemoryVersionStore( 1 ) )->run();
 
 		$this->assertEquals( new Failure( 2, self::T0 - 100 ), $this->failures->stored );
+	}
+
+	/**
+	 * Round five, follow-up 4, the edge of choice 34: on taking over a dead run's lock, a remembered
+	 * failure dated exactly 15 minutes ahead is believed. It is later than the dead run's, so it stays.
+	 */
+	public function test_a_dead_runs_failure_does_not_replace_one_dated_exactly_fifteen_minutes_ahead(): void {
+		$this->row      = LockRow::held_elsewhere( 2, self::T0 - 100, true );
+		$this->failures = new MemoryFailureStore( null );
+		$this->failures->freeze_recall();
+		$this->failures->stored = new Failure( 2, self::T0 + self::FIFTEEN_MINUTES );
+
+		$this->request( $this->steps( 3 ), new MemoryVersionStore( 1 ) )->run();
+
+		$this->assertEquals( new Failure( 2, self::T0 + self::FIFTEEN_MINUTES ), $this->failures->stored );
 	}
 }

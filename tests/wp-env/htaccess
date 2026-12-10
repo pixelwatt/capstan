@@ -1,0 +1,3 @@
+# The WordPress that wp-env starts mounts tests/ and vendor/ below its web root, so that the
+# integration suite can run inside it. Nothing in them is for a browser.
+Require all denied

@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<!--
+	The integration suite. It needs WordPress and a real database, so it runs inside the WordPress
+	that wp-env starts: npm run test:integration. It runs once on a single site and once on
+	multisite, where WP_MULTISITE=1 makes the install a network with a second site.
+
+	This file is here, and not beside phpunit.xml.dist, because wp-env mounts tests/ and vendor/ in
+	the WordPress container and nothing else of the repository.
+-->
+<phpunit
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:noNamespaceSchemaLocation="../../../vendor/phpunit/phpunit/phpunit.xsd"
+	bootstrap="bootstrap.php"
+	cacheResult="false"
+	colors="true"
+	failOnWarning="true"
+	failOnRisky="true"
+>
+	<testsuites>
+		<testsuite name="integration">
+			<directory>.</directory>
+		</testsuite>
+	</testsuites>
+</phpunit>

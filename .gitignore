@@ -3,6 +3,7 @@ node_modules/
 /plugins/*/build/
 .wp-env.override.json
 .phpunit.result.cache
+/tests/.reports/
 .env
 *.log
 .DS_Store

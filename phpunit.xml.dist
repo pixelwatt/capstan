@@ -8,7 +8,7 @@
 	failOnRisky="true"
 >
 	<testsuites>
-		<!-- Needs no WordPress. The integration suite, which does, comes with the first build brief. -->
+		<!-- Needs no WordPress. The integration suite, which does, is in tests/php/Integration/phpunit.xml.dist. -->
 		<testsuite name="unit">
 			<directory>tests/php/Unit</directory>
 		</testsuite>

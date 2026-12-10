@@ -11,12 +11,17 @@
 	"scripts": {
 		"env:start": "wp-env start",
 		"env:stop": "wp-env stop",
-		"env:clean": "wp-env clean all",
+		"env:reset": "node bin/reset-site.mjs",
 		"records": "node bin/generate-records.mjs",
-		"check:contract": "node bin/generate-records.mjs --check && node bin/check-contract.mjs",
+		"check:contract": "node bin/generate-records.mjs --check && node bin/check-contract.mjs && node bin/check-not-yet-served.mjs",
 		"contract:sync": "node bin/sync-contract.mjs",
 		"contract:verify": "npm --prefix contract ci && npm --prefix contract run verify",
-		"contract:test": "npm --prefix contract test"
+		"contract:test": "node bin/contract-tests.mjs",
+		"test:bin": "node --test tests/bin/*.test.mjs",
+		"test:site": "CAPSTAN_SITE_TEST=1 node --test --test-concurrency=1 tests/bin/reset.test.mjs tests/bin/integration-site.test.mjs",
+		"test:integration": "npm run test:integration:single && npm run test:integration:multisite",
+		"test:integration:single": "node bin/integration-tests.mjs vendor/bin/phpunit -c tests/php/Integration/phpunit.xml.dist",
+		"test:integration:multisite": "node bin/integration-tests.mjs env WP_MULTISITE=1 vendor/bin/phpunit -c tests/php/Integration/phpunit.xml.dist"
 	},
 	"devDependencies": {
 		"@wordpress/env": "^12.3.0",
