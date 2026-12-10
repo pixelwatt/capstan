@@ -3,7 +3,7 @@
 // `wp-env reset`, Capstan upgrades from nothing, and the test addon's seed adds the known callers
 // and records.
 //
-// It resets the WordPress that wp-env runs for this folder, twice, so it runs only when asked:
+// It resets the WordPress that wp-env runs for this folder, three times, so it runs only when asked:
 //   npm run test:site
 // CI runs it in the WordPress job.
 

@@ -283,4 +283,74 @@ final class OptionFailureStoreTest extends CommittingTestCase {
 		$this->assertIsArray( $row );
 		$this->assertEqualsCanonicalizing( array( 'step', 'at' ), array_keys( $row ) );
 	}
+
+	/*
+	 * Follow-up 2 of the review of #22 (issue #23): a write drops what the cache holds of the option.
+	 * On a site with a persistent object cache, every request reads options through one cache. If a
+	 * write left the cache as it was, recall() would answer from it: after remember(), no failure, so
+	 * the failing step would run on every request, which decision 72 was made to end; after forget(),
+	 * a failure, so the notice would stay after the step succeeded.
+	 *
+	 * Each test is one request whose cache is warm before it writes, and a second store in the same
+	 * request reads after the write, as a later request does through a persistent cache. A store that
+	 * answered recall() from what it wrote itself would hide the cache, so the reader is a new one.
+	 */
+
+	/**
+	 * After a failure is remembered where none was, recall() through the same cache sees it.
+	 */
+	public function test_recall_after_remember_sees_the_failure_through_a_warm_cache(): void {
+		$this->in(
+			'warm',
+			function (): void {
+				$this->assertNull( ( new OptionFailureStore() )->recall(), 'The cache now holds "no failure".' );
+
+				$writer = new OptionFailureStore();
+				$this->assertTrue( $writer->remember( new Failure( 2, self::T0 ), $writer->reload() ) );
+
+				$this->assertEquals( new Failure( 2, self::T0 ), ( new OptionFailureStore() )->recall() );
+				$this->assertEquals( new Failure( 2, self::T0 ), $writer->recall() );
+			}
+		);
+	}
+
+	/**
+	 * After a failure is remembered in place of another, recall() through the same cache sees the
+	 * new one.
+	 */
+	public function test_recall_after_a_replacing_remember_sees_the_new_failure_through_a_warm_cache(): void {
+		$this->remembered( new Failure( 2, self::T0 ) );
+		$this->in(
+			'warm',
+			function (): void {
+				$this->assertEquals( new Failure( 2, self::T0 ), ( new OptionFailureStore() )->recall(), 'The cache now holds the failure of step 2.' );
+
+				$writer = new OptionFailureStore();
+				$this->assertTrue( $writer->remember( new Failure( 3, self::T0 + 900 ), $writer->reload() ) );
+
+				$this->assertEquals( new Failure( 3, self::T0 + 900 ), ( new OptionFailureStore() )->recall() );
+			}
+		);
+	}
+
+	/**
+	 * After a failure is forgotten, recall() through the same cache sees none.
+	 */
+	public function test_recall_after_forget_sees_no_failure_through_a_warm_cache(): void {
+		$this->remembered( new Failure( 2, self::T0 ) );
+		$this->in(
+			'warm',
+			function (): void {
+				$this->assertEquals( new Failure( 2, self::T0 ), ( new OptionFailureStore() )->recall(), 'The cache now holds the failure of step 2.' );
+
+				$writer = new OptionFailureStore();
+				$read   = $writer->reload();
+				$this->assertNotNull( $read );
+				$writer->forget( $read );
+
+				$this->assertNull( Rows::get( self::OPTION ), 'The row is gone.' );
+				$this->assertNull( ( new OptionFailureStore() )->recall() );
+			}
+		);
+	}
 }

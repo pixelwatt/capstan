@@ -20,8 +20,8 @@ use Capstan\Tests\Integration\TestCase;
  * a run, and each later brief adds the callers and records it introduces, to a mechanism this brief
  * builds, with whatever exists so far.
  *
- * Settled before building, on issue 2: no plugin deletes Capstan's records, so the seed is the half
- * of the reset inside WordPress. Part c of the guard: the seed refuses on a site that holds records
+ * Settled on issue 2, and decision 83: no plugin, the core included, holds code that empties
+ * Capstan's records for a test, so the seed is the half of the reset inside WordPress. Part c of the guard: the seed refuses on a site that holds records
  * it did not make. The six callers of contract/tests/README.md include a site admin, which is the
  * one that can exist today.
  */
@@ -117,6 +117,105 @@ final class SeedTest extends TestCase {
 	public function test_nothing_is_known_before_a_seed(): void {
 		$this->expectException( Refused::class );
 		Seeder::known();
+	}
+
+	/*
+	 * Follow-up 4 of the review of #22 (issue #23), and choice 9 of #22: the site admin is a user the
+	 * network would let register, an administrator of the one site and not a super admin, and the
+	 * seed refuses on a site that holds a user with the site admin's email, as it does for its login.
+	 */
+
+	/**
+	 * The site admin's login passes the network's own rule for a login: lowercase letters and digits
+	 * only. wp_insert_user() does not apply the rule, so the seed would work with any login, and the
+	 * caller would be a user the network would not have let anyone register.
+	 */
+	public function test_the_site_admins_login_is_one_the_network_allows(): void {
+		$login = $this->site_admin_as_seeded()['login'];
+
+		$this->assertMatchesRegularExpression( '/^[a-z0-9]+$/', $login, 'Lowercase letters and digits only, as wpmu_validate_user_signup() asks.' );
+		if ( is_multisite() ) {
+			$this->rollback_and_start_again();
+			$checked = wpmu_validate_user_signup( $login, 'someone-else@example.org' );
+			$this->assertSame( array(), $checked['errors']->get_error_messages( 'user_name' ), 'The network takes the login.' );
+		}
+	}
+
+	/**
+	 * The site admin is an administrator of the site and not a super admin, so that a test can tell
+	 * the two apart. On a network it is a member of the first site only.
+	 */
+	public function test_the_site_admin_is_not_a_super_admin(): void {
+		$second = $this->second_site();
+		$known  = ( new Seeder( Fixtures::all() ) )->seed();
+		$user   = get_user_by( 'login', $known->callers()[ SiteAdmin::NAME ] );
+		$this->assertInstanceOf( \WP_User::class, $user );
+
+		$this->assertFalse( is_super_admin( $user->ID ), 'Not a super admin.' );
+		$this->assertNotContains( $user->user_login, get_super_admins() );
+		$this->assertFalse( user_can( $user, 'manage_network' ), 'It cannot manage the network.' );
+		$this->assertTrue( is_user_member_of_blog( $user->ID, get_current_blog_id() ), 'A member of the first site.' );
+		$this->assertFalse( is_user_member_of_blog( $user->ID, $second ), 'Not a member of the second site.' );
+	}
+
+	/**
+	 * On a single site there is no super admin to tell apart, and the site admin cannot do what only
+	 * a network can grant: it is an administrator and holds no capability a network adds.
+	 */
+	public function test_on_a_single_site_the_site_admin_is_an_administrator_and_nothing_more(): void {
+		$known = ( new Seeder( Fixtures::all() ) )->seed();
+		$user  = get_user_by( 'login', $known->callers()[ SiteAdmin::NAME ] );
+		$this->assertInstanceOf( \WP_User::class, $user );
+
+		$this->assertSame( array( 'administrator' ), array_values( $user->roles ) );
+		$this->assertFalse( user_can( $user, 'manage_network' ) );
+	}
+
+	/**
+	 * A site that holds a user with the site admin's email, under another login, is refused, and the
+	 * user is left as it was. WordPress allows one user for each email, so the seed could not make the
+	 * site admin there and stay a site the test addon made.
+	 */
+	public function test_a_site_holding_a_user_with_the_site_admins_email_is_refused(): void {
+		$email = $this->site_admin_as_seeded()['email'];
+		$this->rollback_and_start_again();
+		$theirs = self::factory()->user->create(
+			array(
+				'user_login' => 'theirs',
+				'user_email' => $email,
+				'role'       => 'subscriber',
+			)
+		);
+		$users  = count_users()['total_users'];
+
+		try {
+			( new Seeder( Fixtures::all() ) )->seed();
+			$this->fail( 'The seed refused.' );
+		} catch ( Refused $refused ) {
+			$this->assertNotSame( '', $refused->getMessage() );
+		}
+		$this->assertSame( $users, count_users()['total_users'], 'The seed made no user.' );
+		$user = get_user_by( 'id', $theirs );
+		$this->assertInstanceOf( \WP_User::class, $user );
+		$this->assertSame( 'theirs', $user->user_login );
+		$this->assertSame( array( 'subscriber' ), $user->roles, 'The user it did not make is left alone.' );
+	}
+
+	/**
+	 * The site admin's login and email, as a seed makes them. The seed is left in place: a test that
+	 * needs a clean site rolls back.
+	 *
+	 * @return array{login: string, email: string}
+	 */
+	private function site_admin_as_seeded(): array {
+		$known = ( new Seeder( Fixtures::all() ) )->seed();
+		$user  = get_user_by( 'login', $known->callers()[ SiteAdmin::NAME ] );
+		$this->assertInstanceOf( \WP_User::class, $user );
+		$this->assertNotSame( '', $user->user_email );
+		return array(
+			'login' => $user->user_login,
+			'email' => $user->user_email,
+		);
 	}
 
 	/**
