@@ -59,12 +59,14 @@ jobs:
 
   unit:
     name: Unit tests, PHP ${{ matrix.php }}
+    # Every version from the floor to the newest release: the PHP columns of WordPress's
+    # compatibility table from 8.1 up, as the Versions to test job read them.
+    needs: matrix
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        # Every version from the floor to the newest release.
-        php: ['8.1', '8.2', '8.3', '8.4', '8.5', '8.6']
+        php: ${{ fromJSON(needs.matrix.outputs.php) }}
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -78,8 +80,13 @@ jobs:
   matrix:
     name: Versions to test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To open an issue when the copy of the compatibility table stood in for the page.
+      issues: write
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
+      php: ${{ steps.matrix.outputs.php }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -87,10 +94,38 @@ jobs:
           node-version: 22
       # Every PHP version on the newest WordPress, and each older WordPress on PHP 8.1 and on the
       # newest PHP that WordPress lists as compatible with it. Each on a single site and on multisite.
-      # The releases and the compatibility table are read from WordPress.org now, so this job fails
-      # when WordPress.org cannot be read.
+      # The PHP versions are the compatibility table's columns from 8.1 up. The releases and the
+      # table are read from WordPress.org now, and this job fails when the releases cannot be read.
+      # When the table cannot be read or used, the copy in bin/php-compatibility.json stands in,
+      # with a warning, and the job fails only if the copy lacks what the matrix needs.
       - id: matrix
         run: node bin/ci-matrix.mjs
+      # Issue #23: unless one is open already. Where the token cannot open an issue, as on a pull
+      # request from a fork, the warning the step above wrote is enough, so this step never fails.
+      - name: Open an issue when the copy stood in for the compatibility page
+        if: steps.matrix.outputs.fallback != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REASON: ${{ steps.matrix.outputs.fallback }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="CI could not read WordPress's compatibility page"
+          if ! found="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$title in:title" --json title --jq '.[].title')"; then
+            echo "This job could not list the issues, so it opened none. The warning above stands."
+            exit 0
+          fi
+          if printf '%s\n' "$found" | grep -Fxq "$title"; then
+            echo "An issue titled \"$title\" is open already."
+            exit 0
+          fi
+          body="$(printf '%s\n\n%s\n\n%s\n\n%s\n' \
+            "The Versions to test job could not use WordPress's PHP compatibility page, so it worked out the matrix from the copy of the table in \`bin/php-compatibility.json\`." \
+            "$REASON" \
+            "The run: $RUN" \
+            "When the page can be read again, refresh the copy with \`npm run ci:refresh-compatibility\` in a pull request if the table has changed, and close this issue. If the page's markup has changed, \`compatibility()\` in \`bin/ci-matrix.mjs\` needs to follow it.")"
+          if ! gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"; then
+            echo "This job's token cannot open an issue, as on a pull request from a fork. The warning above stands."
+          fi
 
   wordpress:
     name: WordPress ${{ matrix.name }}

@@ -12,13 +12,15 @@ namespace Capstan\TestAddon\Fixtures;
 /**
  * The caller who is a site admin: a WordPress administrator of this site.
  *
+ * Its login is lowercase letters and numbers only, the only kind a network lets anyone register.
+ *
  * On a network the user is an administrator of the one site, and not a super admin, so that a test
  * can tell what the site's own admin may do from what WordPress gives a super admin everywhere.
  */
 final class SiteAdmin implements Fixture {
 
 	public const NAME   = 'site_admin';
-	private const LOGIN = 'capstan-test-site-admin';
+	private const LOGIN = 'capstantestsiteadmin';
 	private const EMAIL = 'site-admin@example.org';
 
 	/**
