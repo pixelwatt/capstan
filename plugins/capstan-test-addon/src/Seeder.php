@@ -15,7 +15,7 @@ use Capstan\TestAddon\Fixtures\Known;
 /**
  * Adds the known set of callers and records to a site, once.
  *
- * No plugin deletes Capstan's records, so the seed is half of a reset and never the whole of one.
+ * The test addon never deletes Capstan's records, so the seed is half of a reset and never the whole of one.
  * The test site's database is emptied from outside WordPress, Capstan upgrades from nothing, and
  * then this adds the known set. It therefore only ever runs on a site that holds none of the
  * records it makes: it refuses on a site that holds records it did not make, and on a site it has
@@ -55,7 +55,7 @@ final class Seeder {
 		}
 
 		if ( null !== self::mark() ) {
-			throw new Refused( esc_html__( 'This site is seeded already, or a seed did not finish on it. Nothing deletes its records, so reset the site first: npm run env:reset', 'capstan-test-addon' ) );
+			throw new Refused( esc_html__( 'This site is seeded already, or a seed did not finish on it. The test addon deletes nothing, so reset the site first: npm run env:reset', 'capstan-test-addon' ) );
 		}
 
 		// Asked before the site is marked, so that a site with records of its own is left exactly as it was.

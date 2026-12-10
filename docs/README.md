@@ -76,6 +76,7 @@ Sessions that run in the cloud have no Docker, so they cannot start WordPress. T
 - **It has a database of its own**, on the site's database server: `capstan_tests`, and `capstan_tests_multisite` for the multisite run. Each run drops it and makes it again, so WordPress is installed and Capstan upgrades from nothing every time. The site's own database is never touched.
 - **WordPress loads the four plugins itself**, from its plugins folder, and each plugin loads its own classes. The bootstrap stops the run if that is not so.
 - **wp-env mounts `tests/` and `vendor/` in the container, and nothing else of the repository.** They sit below `wp-content/capstan-tests/`, where `tests/wp-env/htaccess` refuses every request from a browser. So the suite's PHPUnit configuration is `tests/php/Integration/phpunit.xml.dist`.
+- **A run in which no test ran fails.** When something ends the request while WordPress loads, PHP stops with status 0 before PHPUnit has run a test. So `bin/integration-tests.mjs` asks PHPUnit for a report, and the run passes only when the report says that at least one test ran and was not skipped.
 - **The multisite run adds a second site** before the first test. `Sites::second()` gives its id, and `TestCase::second_site()` skips a test on a single site.
 - **`TestCase`** is the base of every test. WordPress's own test case wraps each test in a transaction and rolls it back.
 - **`CommittingTestCase`** is the base of a test about two requests at once. It commits what it writes, and puts the options of Capstan and its addons back afterwards. `as_another_request()` runs a callback on a second database connection with an object cache of its own, which is what a second request has. Code that reads the global `$wpdb` uses that connection while the callback runs.
@@ -98,19 +99,21 @@ A fixture is a class under `src/Fixtures/` that makes some callers and records, 
 
 ### The reset
 
-No plugin deletes Capstan's records. `npm run env:reset` puts the site back to the known set from outside WordPress: `wp-env reset` empties the database, installs WordPress again and activates the plugins, Capstan upgrades from nothing on its first load, and then the seed adds the known callers and records.
+The test addon never deletes Capstan's records. `npm run env:reset` puts the site back to the known set from outside WordPress: `wp-env reset` empties the database, installs WordPress again and activates the plugins, Capstan upgrades from nothing on its first load, and then the seed adds the known callers and records.
 
 ### The contract tests
 
 `npm run contract:test` resets the site, checks that WordPress accepts each caller's session, and runs the contract's own suite over HTTP, starting at the site's discovery address. It needs the contract's tools once: `npm --prefix contract ci`. The id of each known record reaches the suite in a variable named for it, so the record `sample_org` is `CAPSTAN_SAMPLE_ORG`.
 
-The site cannot pass every contract test until every route is built. `tests/contract/not-yet-served.txt` lists the test files it cannot pass yet, and the run fails when:
+The site cannot pass every contract test until every route is built. `tests/contract/not-yet-served.txt` lists the test files it cannot pass yet. The files that are not on the list run on their own, and Vitest has to end that run with status 0, so anything Vitest counts against a run fails the build, such as an error outside a test. The files on the list run apart. The run fails when:
 
 - a file that is not on the list fails,
 - a file on the list passes, so **the brief that serves a route takes its test file off the list in the same pull request**,
 - a file that is not on the list ran no test at all.
 
 The list only shrinks. A path is added only when a contract sync brings a test file that is new to the contract, and CI holds a pull request to that with `node bin/check-not-yet-served.mjs <base>`.
+
+`node bin/contract-tests.mjs --list <file>` holds a run to another list. It is there so that a test can reach the script's exit, and CI gives no list.
 
 The contract's test client sends a bearer token and cannot send a session yet. That changes in the `capstan-contract` repository first. Until then no contract test signs in.
 

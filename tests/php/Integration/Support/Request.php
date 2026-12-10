@@ -22,14 +22,15 @@ final class Request {
 	/**
 	 * Loads WordPress for one site and returns what the probe found.
 	 *
-	 * @param string $probe       What to report: "schema", "test-addon" or "seed", which runs the seed.
-	 * @param string $path        The site's path, such as "/" or "/second/".
-	 * @param string $environment What WP_ENVIRONMENT_TYPE is.
-	 * @param bool   $cli         Whether to load as WP-CLI does.
+	 * @param string      $probe       What to report: "schema", "test-addon" or "seed", which runs the seed.
+	 * @param string      $path        The site's path, such as "/" or "/second/".
+	 * @param string|null $environment What WP_ENVIRONMENT_TYPE is, or null for a site that declares no
+	 *                                 environment type at all, as most live sites do.
+	 * @param bool        $cli         Whether to load as WP-CLI does.
 	 * @return array<string, mixed>
 	 * @throws \RuntimeException When the request did not finish.
 	 */
-	public static function run( string $probe, string $path = '/', string $environment = 'local', bool $cli = false ): array {
+	public static function run( string $probe, string $path = '/', ?string $environment = 'local', bool $cli = false ): array {
 		$arguments = (string) wp_json_encode(
 			array(
 				'probe'       => $probe,

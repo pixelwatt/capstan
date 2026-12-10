@@ -4,8 +4,9 @@
  * probe found there. Run by Request::run(), in a process of its own.
  *
  * Arguments, as one JSON object: "path", the site's path such as "/" or "/second/"; "environment",
- * what WP_ENVIRONMENT_TYPE is; "cli", whether to load as WP-CLI does, with a stand-in for the WP_CLI
- * class that records each command added; and "probe", what to report.
+ * what WP_ENVIRONMENT_TYPE is, or null for a site that declares no environment type at all; "cli",
+ * whether to load as WP-CLI does, with a stand-in for the WP_CLI class that records each command
+ * added; and "probe", what to report.
  *
  * @package Capstan
  */
@@ -21,18 +22,19 @@ if ( ! is_array( $capstan_request ) ) {
 }
 
 /*
- * The environment is set before the suite's configuration, which also names it. Its second define()
- * is then refused with a warning, which is not this request's to report.
+ * What the site declares is settled before the suite's configuration is read, and the configuration
+ * then declares nothing of its own. An "environment" that is null is a site that declares no
+ * environment type: the constant stays undefined, and WordPress reports what it reports for such a
+ * site. An "environment" that is left out is a local site, as the suite's own is.
  */
-define( 'WP_ENVIRONMENT_TYPE', (string) ( $capstan_request['environment'] ?? 'local' ) );
+if ( array_key_exists( 'environment', $capstan_request ) && null === $capstan_request['environment'] ) {
+	define( 'CAPSTAN_TESTS_DECLARE_NO_ENVIRONMENT', true );
+} else {
+	define( 'WP_ENVIRONMENT_TYPE', (string) ( $capstan_request['environment'] ?? 'local' ) );
+}
 define( 'DISABLE_WP_CRON', true );
-set_error_handler( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler
-	static fn ( int $errno, string $message ): bool => str_contains( $message, 'WP_ENVIRONMENT_TYPE' ) && str_contains( $message, 'already defined' ),
-	E_WARNING
-);
 global $table_prefix;
 require dirname( __DIR__ ) . '/wp-tests-config.php';
-restore_error_handler();
 
 if ( '1' === getenv( 'WP_MULTISITE' ) ) {
 	define( 'MULTISITE', true );

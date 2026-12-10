@@ -49,8 +49,16 @@ define( 'WPLANG', '' );
 define( 'WP_DEFAULT_THEME', 'default' );
 define( 'WP_DEBUG', true );
 
-// The test addon loads only where WordPress reports a local environment.
-define( 'WP_ENVIRONMENT_TYPE', 'local' );
+/*
+ * The test addon loads only where WordPress reports a local environment, so the suite declares one.
+ *
+ * A new request (Support/load-site.php) says what its site declares before it reads this file: it
+ * defines WP_ENVIRONMENT_TYPE itself, or it defines CAPSTAN_TESTS_DECLARE_NO_ENVIRONMENT, for a
+ * site that declares nothing, as most live sites do. Nothing is declared here then.
+ */
+if ( ! defined( 'WP_ENVIRONMENT_TYPE' ) && ! defined( 'CAPSTAN_TESTS_DECLARE_NO_ENVIRONMENT' ) ) {
+	define( 'WP_ENVIRONMENT_TYPE', 'local' );
+}
 
 /*
  * Fixed values, for a database that holds nothing worth protecting. They exist so that cookies and

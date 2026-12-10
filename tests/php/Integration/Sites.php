@@ -39,7 +39,15 @@ final class Sites {
 		if ( null !== self::$second ) {
 			return;
 		}
-		$site = wpmu_create_blog( WP_TESTS_DOMAIN, self::SECOND_PATH, 'Second site', 1 );
+
+		/*
+		 * wpmu_create_blog() turns wp_installing() on and never turns it off. Left on, the whole run
+		 * would be an install in progress, in which get_option() reads past the options cache, and a
+		 * rule about a warm cache could not fail. So it is put back as it was.
+		 */
+		$installing = wp_installing();
+		$site       = wpmu_create_blog( WP_TESTS_DOMAIN, self::SECOND_PATH, 'Second site', 1 );
+		wp_installing( $installing );
 		if ( is_wp_error( $site ) ) {
 			throw new \RuntimeException( 'The second site could not be made: ' . $site->get_error_message() ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Read on a terminal.
 		}
