@@ -17,6 +17,7 @@
 		"contract:sync": "node bin/sync-contract.mjs",
 		"contract:verify": "npm --prefix contract ci && npm --prefix contract run verify",
 		"contract:test": "node bin/contract-tests.mjs",
+		"test:bin": "node --test tests/bin/*.test.mjs",
 		"test:integration": "npm run test:integration:single && npm run test:integration:multisite",
 		"test:integration:single": "wp-env run cli --env-cwd=wp-content/capstan-tests vendor/bin/phpunit -c tests/php/Integration/phpunit.xml.dist",
 		"test:integration:multisite": "wp-env run cli --env-cwd=wp-content/capstan-tests env WP_MULTISITE=1 vendor/bin/phpunit -c tests/php/Integration/phpunit.xml.dist"

@@ -32,6 +32,8 @@ jobs:
       # Records match the schemas, service methods match the routes, contract/ matches its manifest,
       # and every path in tests/contract/not-yet-served.txt is a contract test file.
       - run: npm run check:contract
+      # The rules of bin/ci-matrix.mjs and of the list of contract tests not yet served.
+      - run: npm run test:bin
       - name: The list of contract tests not yet served only shrinks
         if: github.event_name == 'pull_request'
         env:
