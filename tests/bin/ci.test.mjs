@@ -21,6 +21,29 @@ test('the multisite run asks for a network, and the single-site run does not', (
   }
 });
 
+// wp-env cannot run two commands at once in one folder: each rewrites its cache file, and a command
+// that reads it mid-write fails or leaves the site needing \`wp-env start\`. node --test runs test
+// files side by side unless told otherwise, so a script that runs more than one test file that
+// reaches the site must run them one at a time. Second review of #22, finding 1.
+test('the site tests run one file at a time, because wp-env cannot run two commands at once', () => {
+  const script = scripts['test:site'];
+  assert.ok(script, 'npm run test:site exists.');
+  const files = script.match(/\S+\.test\.mjs/g) ?? [];
+  assert.ok(files.length > 0, 'It names its test files.');
+  for (const file of files) {
+    assert.match(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'), /CAPSTAN_SITE_TEST/, `${file} runs only under test:site.`);
+  }
+  const concurrency = script.match(/--test-concurrency[= ](\d+)/);
+  assert.ok(concurrency && Number(concurrency[1]) === 1, 'node --test is held to one file at a time.');
+  assert.doesNotMatch(script, /&(?!&)/, 'No command runs in the background beside it.');
+});
+
+test('no test in a site test file asks to run beside another', () => {
+  for (const file of scripts['test:site'].match(/\S+\.test\.mjs/g) ?? []) {
+    assert.doesNotMatch(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'), /concurrency\s*:/, file);
+  }
+});
+
 test('npm run test:integration runs both', () => {
   assert.match(scripts['test:integration'], /test:integration:single/);
   assert.match(scripts['test:integration'], /test:integration:multisite/);

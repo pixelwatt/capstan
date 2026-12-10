@@ -57,6 +57,7 @@ Inside each plugin, `src/` follows PSR-4 and `src/Contracts/` holds what other c
 | `npm run env:start` | A local WordPress with the four plugins active | Docker |
 | `npm run test:integration` | The integration suite, inside that WordPress: once on a single site, once on multisite | A running site |
 | `npm run env:reset` | Empties the site's database and adds the known callers and records again | A running site |
+| `npm run test:site` | Resets the site twice and checks it is back to the known set, and runs the integration runner against it. CI runs it in the WordPress job. It runs its files one at a time, because wp-env cannot run two commands at once in one folder | A running site |
 | `npm run contract:test` | Resets the site, then runs the contract tests against it, held to `tests/contract/not-yet-served.txt` | A running site |
 
 Run `composer check` and `npm run check:contract` before you say a change is finished.
@@ -117,7 +118,7 @@ Each of these comes from the Architecture rules, Permissions or Multisite sectio
 - One brief is one issue, one branch (`brief/<issue number>-<short-name>`) and one pull request.
 - Keep to the brief. If you find something else that is wrong, open an issue for it.
 - **A new CI job goes in the `needs` list of the `CI passed` job.** The branch ruleset requires only that one check, so a job that is not in the list can fail without blocking a merge.
-- **A brief adds the callers and records it introduces to the test addon**, as a fixture in `plugins/capstan-test-addon/src/Fixtures/`. A fixture reaches Capstan's records through services. The test addon never deletes Capstan's records: `npm run env:reset` empties the test site from outside WordPress.
+- **A brief adds the callers and records it introduces to the test addon**, as a fixture in `plugins/capstan-test-addon/src/Fixtures/`. A fixture reaches Capstan's records through services. No plugin, the core included, holds code that empties Capstan's records for a test. `npm run env:reset` empties the test site from outside WordPress.
 - **A brief that serves a route takes its contract test file off `tests/contract/not-yet-served.txt`** in the same pull request. That list only shrinks. `docs/README.md` says how the tests that need WordPress run.
 - **A brief that adds an upgrade step needs the integration suite first.** CAP-02 (issue #2) is merged before any step ships, and each step is tested there: run twice, and from every earlier schema.
 - **A pull request's description is true at its head commit.** The session that pushes last brings its checks, and what it says is tested, up to date.

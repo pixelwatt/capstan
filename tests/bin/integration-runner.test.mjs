@@ -2,7 +2,7 @@
 // and once on multisite, so a run in which no test ran fails, whatever PHPUnit's status.
 //
 // The judgement runs on plain values here. The end-to-end cases, against the WordPress that wp-env
-// runs, are in site.test.mjs.
+// runs, are in integration-site.test.mjs.
 //
 // Run with: npm run test:bin
 

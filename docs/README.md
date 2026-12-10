@@ -99,7 +99,11 @@ A fixture is a class under `src/Fixtures/` that makes some callers and records, 
 
 ### The reset
 
-The test addon never deletes Capstan's records. `npm run env:reset` puts the site back to the known set from outside WordPress: `wp-env reset` empties the database, installs WordPress again and activates the plugins, Capstan upgrades from nothing on its first load, and then the seed adds the known callers and records.
+No plugin, the core included, holds code that empties Capstan's records for a test. `npm run env:reset` puts the site back to the known set from outside WordPress: `wp-env reset` empties the database, installs WordPress again and activates the plugins, Capstan upgrades from nothing on its first load, and then the seed adds the known callers and records.
+
+`npm run test:site` tests the reset and the integration runner against the running site. It resets the site twice, and checks that the second reset gives the same callers and records and removes a user and an option a run left behind. It also checks that `bin/integration-tests.mjs` fails a run in which no test ran. CI runs it in the WordPress job, as the step "The reset, and the integration runner". Outside that script these tests skip, because each one resets or uses the site.
+
+**wp-env cannot run two commands at once in one folder.** Each command rewrites the folder's `wp-env-cache.json`, and a second command that reads it mid-write fails with "Environment not initialized", or leaves the site needing `npm run env:start` again. So `npm run test:site` runs its test files one at a time (`node --test --test-concurrency=1`), and `tests/bin/ci.test.mjs` fails if they could run together again. Run nothing else with wp-env in the same folder while a command runs.
 
 ### The contract tests
 
@@ -125,7 +129,7 @@ The contract's test client sends a bearer token and cannot send a session yet. T
 | Coding standards and static analysis | `composer lint` and `composer analyse` on PHP 8.1 |
 | Unit tests | `composer test` on every PHP version from 8.1 to 8.6 |
 | Versions to test | Works out the pairs of WordPress and PHP for the next job, with `bin/ci-matrix.mjs`. It reads WordPress's releases and its PHP compatibility table from WordPress.org, so it fails when they cannot be read |
-| WordPress | For each pair, on a single site and on multisite: starts WordPress with the four plugins, checks that they activate, runs the integration suite, resets the site and runs the contract tests, and checks that nothing was written to the debug log |
+| WordPress | For each pair, on a single site and on multisite: starts WordPress with the four plugins, checks that they activate, runs the integration suite, runs `npm run test:site`, resets the site and runs the contract tests, and checks that nothing was written to the debug log |
 | CI passed | Passes only when every job above succeeded. A new job must be added to its `needs` list |
 
 The pairs are WordPress 7.0 and the two newest releases, and PHP 8.1 to the newest. Not every pair runs. Every PHP version runs on the newest WordPress, and each older WordPress runs on PHP 8.1 and on the newest PHP that WordPress lists as compatible with it. The list of PHP versions is in `bin/ci-matrix.mjs`, and in the unit job of `.github/workflows/ci.yml`: add a new PHP release to both.
