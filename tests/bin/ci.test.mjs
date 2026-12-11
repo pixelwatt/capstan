@@ -6,7 +6,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { parse } from 'yaml';
 
 const scripts = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).scripts;
@@ -80,6 +80,20 @@ test('the site tests run one file at a time, because wp-env cannot run two comma
     assert.match(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'), /CAPSTAN_SITE_TEST/, `${file} runs only under test:site.`);
   }
   assert.equal(runsTogether(script), null);
+});
+
+// Follow-up 4 of the first review of #25: a site test file left off test:site is skipped everywhere,
+// so its request to the running site is made nowhere, and test:bin stays green.
+test('every test file that runs only under test:site is named in test:site', () => {
+  const named = new Set(scripts['test:site'].match(/\S+\.test\.mjs/g) ?? []);
+  const folder = new URL('./', import.meta.url);
+  const siteFiles = readdirSync(folder)
+    .filter((file) => file.endsWith('.test.mjs'))
+    // The gate itself, which skips a test unless test:site set it, and not a mention of it.
+    .filter((file) => /process\.env\.CAPSTAN_SITE_TEST\b/.test(readFileSync(new URL(file, folder), 'utf8')))
+    .map((file) => `tests/bin/${file}`);
+  assert.ok(siteFiles.length >= 3, `The reset, the runner and the refusal at least: ${siteFiles.join(', ')}`);
+  for (const file of siteFiles) assert.ok(named.has(file), `${file} is in test:site.`);
 });
 
 test('no test in a site test file asks to run beside another', () => {

@@ -315,6 +315,23 @@ final class OptionLockTest extends CommittingTestCase {
 	}
 
 	/**
+	 * The edge of a lock dated ahead, as Rob settled it after the first review of #25: a lock dated up
+	 * to 15 minutes ahead is held, and one dated further ahead is taken over. One second either side.
+	 */
+	public function test_a_lock_dated_15_minutes_ahead_is_held_and_one_second_more_is_taken_over(): void {
+		$this->dead_run( 3, self::T0 + self::FIFTEEN_MINUTES );
+
+		$this->assertFalse( $this->acquire_in( self::lock_at( self::T0 ), 'a' )->held, 'Dated exactly 15 minutes ahead, it is held.' );
+
+		Rows::delete( self::OPTION );
+		$this->dead_run( 3, self::T0 + self::FIFTEEN_MINUTES + 1 );
+
+		$claim = $this->acquire_in( self::lock_at( self::T0 ), 'b' );
+		$this->assertTrue( $claim->held, 'Dated 15 minutes and a second ahead, it is taken over.' );
+		$this->assertTrue( $claim->took_over );
+	}
+
+	/**
 	 * A lock whose time cannot be read is left behind, and the next request takes it over. Each value
 	 * is one a run of other code, or a damaged row, could leave.
 	 */
