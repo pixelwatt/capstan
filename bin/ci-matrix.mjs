@@ -10,7 +10,9 @@
 //
 // The WordPress releases and WordPress's own compatibility table are read from WordPress.org when
 // CI runs, so the matrix follows a release of WordPress or of PHP without an edit here. The PHP
-// versions are the table's columns from 8.1 up (issue #23, follow-up 6).
+// versions are those from 8.1 up that the table lists as compatible with some WordPress (issue #23,
+// follow-up 6, as settled after the first review of #25). A PHP version that is not a column of the
+// table holding a branch's row counts as N for that branch.
 //
 // When the compatibility page does not answer, or its table cannot be read or used, the matrix is
 // worked out from the copy of the table kept in bin/php-compatibility.json, and the script says so.
@@ -20,12 +22,14 @@
 //
 //   node bin/ci-matrix.mjs            Prints the matrix. In GitHub Actions it also sets the outputs
 //                                     "matrix", "php" and, when the copy was used, "fallback".
-//   node bin/ci-matrix.mjs --refresh  Reads the compatibility page and writes the copy again.
+//   node bin/ci-matrix.mjs --refresh  Reads the compatibility page and writes the copy again, unless
+//                                     today's matrix cannot be made from it.
 //                                     npm run ci:refresh-compatibility runs it.
+//   --copy=<path>                     Reads or writes the copy at another path, for a test.
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-/** The oldest PHP the plugins support. Every column of the compatibility table from here up is tested. */
+/** The oldest PHP the plugins support. No older PHP version is tested. */
 export const PHP_FLOOR = '8.1';
 
 /** The oldest WordPress the plugins support. */
@@ -93,6 +97,10 @@ export function compatibility(html) {
     for (const row of rows.slice(1)) {
       const [branch, ...marks] = cells(row, 'td');
       if (branch === undefined || !/^\d+\.\d+$/.test(branch) || table.has(branch)) continue;
+      // Settled on #23: a row with more or fewer cells than its table has columns cannot be read.
+      if (marks.length !== heads.length - 1) {
+        throw new Error(`The row for WordPress ${branch} in WordPress's PHP compatibility table has ${marks.length} cells under ${heads.length - 1} PHP columns, so the table cannot be read.`);
+      }
       const line = new Map();
       marks.forEach((mark, index) => {
         const php = heads[index + 1];
@@ -107,24 +115,29 @@ export function compatibility(html) {
 }
 
 /**
- * The PHP versions to test: every column of the compatibility table from the floor up, oldest first.
+ * The PHP versions to test, oldest first: each from the floor up that WordPress says Y for on some
+ * version. Settled on #23: a column is not a release, and a PHP version is tested once WordPress
+ * lists it as compatible with some WordPress.
  *
  * @param {Map<string, Map<string, string>>} table What compatibility() or readCopy() gives.
- * @throws When the table has no column for a PHP version from the floor up.
+ * @throws When no row says Y for a PHP version from the floor up.
  */
 export function phpVersions(table, floor = PHP_FLOOR) {
   const found = new Set();
   for (const line of table.values()) {
-    for (const version of line.keys()) {
-      if (compare(version, floor) >= 0) found.add(version);
+    for (const [version, mark] of line) {
+      if (mark === 'Y' && compare(version, floor) >= 0) found.add(version);
     }
   }
-  if (found.size === 0) throw new Error(`WordPress's PHP compatibility table has no column for PHP ${floor} or newer.`);
+  if (found.size === 0) throw new Error(`WordPress's PHP compatibility table lists no PHP version from ${floor} up as compatible with any WordPress.`);
   return [...found].sort(compare);
 }
 
 /**
  * The newest PHP version, of the ones tested, that WordPress lists as compatible with a branch.
+ *
+ * Settled on #23: a PHP version that is not a column of the table holding the branch's row was never
+ * listed for that branch, and counts as N.
  *
  * @throws When the table has no row for the branch, a cell that is neither Y nor N, or no compatible version.
  */
@@ -133,7 +146,7 @@ export function newestCompatible(table, branch, php = phpVersions(table)) {
   if (!line) throw new Error(`WordPress's PHP compatibility table has no row for WordPress ${branch}.`);
   let newest = null;
   for (const version of php) {
-    const mark = line.get(version);
+    const mark = line.has(version) ? line.get(version) : 'N';
     if (mark !== 'Y' && mark !== 'N') {
       throw new Error(`WordPress's PHP compatibility table does not say Y or N for WordPress ${branch} on PHP ${version}.`);
     }
@@ -195,7 +208,7 @@ function jobs(wanted, table, php, sites) {
  * @param {object}   sources.versionCheck The answer of WordPress.org's version check.
  * @param {string}   [sources.handbook]   The handbook page with the compatibility table.
  * @param {Map}      [sources.table]      The compatibility table itself, in place of the page.
- * @param {string[]} [sources.php]        The PHP versions to test. By default, the table's columns from 8.1 up.
+ * @param {string[]} [sources.php]        The PHP versions to test. By default, phpVersions() of the table.
  * @returns {{include: {name: string, wordpress: string, core: string, php: string, site: string}[]}}
  */
 export function matrix({ versionCheck, handbook, table, php, floor = FLOOR, sites = SITES }) {
@@ -255,7 +268,7 @@ export function readCopy(json) {
  *
  * Anything that stops the page's table from being used, from no answer to a cell that is neither
  * Y nor N, sends it to the copy. The copy is then held to the same rules, so a copy that lacks a
- * row or a column the matrix needs fails as the page would.
+ * row the matrix needs fails as the page would.
  *
  * @param {object} sources
  * @param {object}       sources.versionCheck The answer of WordPress.org's version check. There is no copy of it.
@@ -292,10 +305,14 @@ export function plan({ versionCheck, handbook, copy, floor = FLOOR, sites = SITE
   }
 }
 
-/** Fetches a page from WordPress.org, and tries again when it does not answer. */
-async function read(url, attempts = 3) {
+/** The seconds to wait before each try after the first. WordPress.org answers 429 to requests close together. */
+const WAITS = [15, 30];
+
+/** Fetches a page from WordPress.org, and tries again, after a wait, when it does not answer. */
+async function read(url, waits = WAITS) {
   let last;
-  for (let attempt = 1; attempt <= attempts; attempt++) {
+  for (let attempt = 0; attempt <= waits.length; attempt++) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, waits[attempt - 1] * 1000));
     try {
       const reply = await fetch(url, { signal: AbortSignal.timeout(20_000) });
       if (!reply.ok) throw new Error(`${url} answered ${reply.status}`);
@@ -307,23 +324,42 @@ async function read(url, attempts = 3) {
   throw new Error(`Could not read ${url}: ${last.message}`);
 }
 
-/** Reads the handbook page and writes the copy again. A person runs it, and commits the copy in a pull request. */
-async function refresh() {
+/**
+ * Reads the handbook page and writes the copy again. A person runs it, and commits the copy in a pull request.
+ *
+ * Settled on #23: it refuses to write a copy that today's matrix cannot be made from, so that a
+ * refresh never leaves the copy unable to stand in.
+ *
+ * @param {string} path Where to write the copy.
+ */
+async function refresh(path) {
   if (process.env.GITHUB_ACTIONS) throw new Error('The copy of the compatibility table is refreshed in a pull request, and never by CI.');
-  const table = compatibility(await read(HANDBOOK));
-  const php = phpVersions(table);
-  writeFileSync(COPY, writeCopy(table, new Date().toISOString().slice(0, 10)));
-  console.log(`Wrote ${table.size} WordPress branches, with PHP ${php.join(', ')} from ${PHP_FLOOR} up, to ${COPY}.`);
+  const [versionCheck, handbook] = await Promise.all([read(VERSION_CHECK), read(HANDBOOK)]);
+  const wanted = branches(JSON.parse(versionCheck));
+  const table = compatibility(handbook);
+  let php;
+  try {
+    php = phpVersions(table);
+    jobs(wanted, table, php, SITES);
+  } catch (error) {
+    throw new Error(`The copy was not written, because today's matrix cannot be made from the page's table: ${error.message}`);
+  }
+  writeFileSync(path, writeCopy(table, new Date().toISOString().slice(0, 10)));
+  console.log(`Wrote ${table.size} WordPress branches, with PHP ${php.join(', ')} tested, to ${path}.`);
 }
 
-/** Works out the matrix, prints it, and in GitHub Actions sets the job's outputs. */
-async function run() {
+/**
+ * Works out the matrix, prints it, and in GitHub Actions sets the job's outputs.
+ *
+ * @param {string} path Where the copy is.
+ */
+async function run(path) {
   const [versionCheck, handbook] = await Promise.all([read(VERSION_CHECK), read(HANDBOOK).catch((error) => error)]);
   let copy;
   try {
-    copy = readFileSync(COPY, 'utf8');
+    copy = readFileSync(path, 'utf8');
   } catch (error) {
-    copy = new Error(`${COPY} could not be read: ${error.message}`);
+    copy = new Error(`${path} could not be read: ${error.message}`);
   }
 
   const result = plan({ versionCheck: JSON.parse(versionCheck), handbook, copy });
@@ -345,7 +381,11 @@ async function run() {
 // Only when this file is the script that was run, and not when a test imports it.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    await (process.argv.includes('--refresh') ? refresh() : run());
+    // --copy=<path> puts the copy somewhere else, so that a test can run the command without touching the tracked file.
+    const given = process.argv.find((arg) => arg.startsWith('--copy='));
+    const path = given ? given.slice('--copy='.length) : COPY;
+    if (path === '') throw new Error('--copy= needs a path.');
+    await (process.argv.includes('--refresh') ? refresh(path) : run(path));
   } catch (error) {
     console.error(error.message);
     process.exit(1);
