@@ -132,7 +132,7 @@ Each of these comes from the Architecture rules, Permissions or Multisite sectio
 | Opus | Most briefs, and the tests for code Fable wrote |
 | Sonnet | Mechanical work with an exact description: renames, moving files, formatting, updating a list |
 
-- **Tests are written by a different session from the code.** The test writer works from the brief, the spec and the contract, and does not read the implementation first. A test that was fitted to the code proves nothing.
+- **Tests are written by a different session from the code.** The test writer works from the brief, the spec and the contract, and does not read the implementation first. A test that was fitted to the code proves nothing. In a later round the test writer works from the review and the builder's account of the change, and still reads the changed code only after its tests are written. A request for a later round asks for no more than that.
 - **Every pull request is reviewed by the `reviewer` agent** before a person looks at it.
 - Never push to `main`, never force-push, never tag and never publish a release. Commit only what the brief covers.
 - The roles are defined in `.claude/agents/`.
@@ -143,7 +143,7 @@ Each of these comes from the Architecture rules, Permissions or Multisite sectio
 - For every route touched, tests show the refusals: nobody signed in, a member without the capability, and a member of another org, including an id swapped inside the request body. The Denial tests table in the core spec lists the cases, and rule 4 of the contract says when the answer is 401, 403 or 404.
 - `composer check`, `npm run check:contract` and `npm run test:bin` pass, and you ran them. So do the integration and contract tests, where the session can run them.
 - No file from the never-edit list changed, unless the brief is a contract sync.
-- The pull request says what was built, what was not, which checks ran and which could not, and every choice you made that the spec did not make.
+- The pull request says what was built, what was not, which checks ran and which could not, and every choice you made that the spec did not make. It also says how to use what changed: the commands, names and arguments, so that the test writer can work from it without reading the code.
 
 ## When something goes wrong
 
