@@ -262,4 +262,97 @@ final class OptionLockTest extends CommittingTestCase {
 
 		$this->assertFalse( $claim->held );
 	}
+
+	/*
+	 * Follow-up 1 of the review of #22 (issue #23): the lock's edges. A run that died counts as
+	 * failed from the last moment it was known to be alive, and its step is tried again once that
+	 * moment is 15 minutes old (decision 72). A lock that cannot say when it was last alive must not
+	 * keep every later request out for good.
+	 */
+
+	/**
+	 * A lock last renewed exactly 15 minutes ago is left behind: "once that moment is 15 minutes old"
+	 * (decision 72). One second sooner it is still held, which test_a_renewed_lock_is_not_taken_over
+	 * shows.
+	 */
+	public function test_a_lock_renewed_exactly_15_minutes_ago_is_taken_over(): void {
+		$this->dead_run( 3, self::T0 );
+
+		$claim = $this->acquire_in( self::lock_at( self::T0 + self::FIFTEEN_MINUTES ), 'a' );
+
+		$this->assertTrue( $claim->held, 'The lock is taken over at 15 minutes, not one second later.' );
+		$this->assertTrue( $claim->took_over );
+		$this->assertSame( 3, $claim->step );
+		$this->assertSame( self::T0, $claim->since );
+	}
+
+	/**
+	 * A lock dated far ahead of this request's clock, as a server with a wrong clock would write it,
+	 * is taken over. Read as fresh, it would stay fresh for as long as it is dated ahead, and keep
+	 * every request out, so no step would run and no failure would be remembered.
+	 */
+	public function test_a_lock_dated_far_ahead_is_taken_over(): void {
+		$this->dead_run( 3, self::T0 + 86_400 );
+
+		$claim = $this->acquire_in( self::lock_at( self::T0 ), 'a' );
+
+		$this->assertTrue( $claim->held, 'A lock dated a day ahead does not keep the site out.' );
+		$this->assertTrue( $claim->took_over );
+		$this->assertSame( 3, $claim->step );
+	}
+
+	/**
+	 * A lock dated a little ahead, as a server whose clock runs a minute fast writes it, is a lock a
+	 * live run holds, and is refused. The rule above takes over only a lock that cannot be a live
+	 * run's.
+	 */
+	public function test_a_lock_dated_a_minute_ahead_is_still_held(): void {
+		$this->dead_run( 3, self::T0 + 60 );
+
+		$claim = $this->acquire_in( self::lock_at( self::T0 ), 'a' );
+
+		$this->assertFalse( $claim->held );
+	}
+
+	/**
+	 * The edge of a lock dated ahead, as Rob settled it after the first review of #25: a lock dated up
+	 * to 15 minutes ahead is held, and one dated further ahead is taken over. One second either side.
+	 */
+	public function test_a_lock_dated_15_minutes_ahead_is_held_and_one_second_more_is_taken_over(): void {
+		$this->dead_run( 3, self::T0 + self::FIFTEEN_MINUTES );
+
+		$this->assertFalse( $this->acquire_in( self::lock_at( self::T0 ), 'a' )->held, 'Dated exactly 15 minutes ahead, it is held.' );
+
+		Rows::delete( self::OPTION );
+		$this->dead_run( 3, self::T0 + self::FIFTEEN_MINUTES + 1 );
+
+		$claim = $this->acquire_in( self::lock_at( self::T0 ), 'b' );
+		$this->assertTrue( $claim->held, 'Dated 15 minutes and a second ahead, it is taken over.' );
+		$this->assertTrue( $claim->took_over );
+	}
+
+	/**
+	 * A lock whose time cannot be read is left behind, and the next request takes it over. Each value
+	 * is one a run of other code, or a damaged row, could leave.
+	 */
+	public function test_a_lock_with_no_readable_time_is_taken_over(): void {
+		$rows = array(
+			'no time'          => '{"step":3,"token":"left"}',
+			'a null time'      => '{"at":null,"step":3,"token":"left"}',
+			'a time in words'  => '{"at":"soon","step":3,"token":"left"}',
+			'a time in a list' => '{"at":[1800000000],"step":3,"token":"left"}',
+			'not JSON'         => 'locked',
+			'a JSON string'    => '"1800000000"',
+		);
+		foreach ( $rows as $what => $row ) {
+			Rows::put( self::OPTION, $row );
+
+			$claim = $this->acquire_in( self::lock_at( self::T0 ), 'a-' . sanitize_key( $what ) );
+
+			$this->assertTrue( $claim->held, "A lock with $what is taken over." );
+			$this->assertNotSame( $row, Rows::get( self::OPTION ), "The row with $what is now this request's." );
+			$this->assertFalse( $this->acquire_in( self::lock_at( self::T0 ), 'b-' . sanitize_key( $what ) )->held, "After a lock with $what is taken over, it is held." );
+			Rows::delete( self::OPTION );
+		}
+	}
 }

@@ -6,7 +6,7 @@
 	"license": "GPL-2.0-or-later",
 	"type": "module",
 	"engines": {
-		"node": ">=20"
+		"node": ">=20.10"
 	},
 	"scripts": {
 		"env:start": "wp-env start",
@@ -17,8 +17,9 @@
 		"contract:sync": "node bin/sync-contract.mjs",
 		"contract:verify": "npm --prefix contract ci && npm --prefix contract run verify",
 		"contract:test": "node bin/contract-tests.mjs",
+		"ci:refresh-compatibility": "node bin/ci-matrix.mjs --refresh",
 		"test:bin": "node --test tests/bin/*.test.mjs",
-		"test:site": "CAPSTAN_SITE_TEST=1 node --test --test-concurrency=1 tests/bin/reset.test.mjs tests/bin/integration-site.test.mjs",
+		"test:site": "CAPSTAN_SITE_TEST=1 node --test --test-concurrency=1 tests/bin/reset.test.mjs tests/bin/integration-site.test.mjs tests/bin/not-on-the-web.test.mjs",
 		"test:integration": "npm run test:integration:single && npm run test:integration:multisite",
 		"test:integration:single": "node bin/integration-tests.mjs vendor/bin/phpunit -c tests/php/Integration/phpunit.xml.dist",
 		"test:integration:multisite": "node bin/integration-tests.mjs env WP_MULTISITE=1 vendor/bin/phpunit -c tests/php/Integration/phpunit.xml.dist"

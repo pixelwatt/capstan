@@ -52,15 +52,17 @@ Inside each plugin, `src/` follows PSR-4 and `src/Contracts/` holds what other c
 | `composer analyse` | PHPStan at level 8 | |
 | `composer test` | Unit tests | |
 | `npm run check:contract` | Records match the schemas, service methods match the routes, `contract/` matches its manifest | |
+| `npm run test:bin` | The tests of the scripts in `bin/`, of the `package.json` scripts and of the CI workflow. The ones that need a running site skip | |
+| `npm run ci:refresh-compatibility` | Writes `bin/php-compatibility.json` again from WordPress's PHP compatibility page. Run it in a pull request, never in CI | Network |
 | `npm run records` | Regenerate the record classes | |
 | `npm run contract:verify` | The contract's own checks | Network, the first time |
 | `npm run env:start` | A local WordPress with the four plugins active | Docker |
 | `npm run test:integration` | The integration suite, inside that WordPress: once on a single site, once on multisite | A running site |
 | `npm run env:reset` | Empties the site's database and adds the known callers and records again | A running site |
-| `npm run test:site` | Resets the site twice and checks it is back to the known set, and runs the integration runner against it. CI runs it in the WordPress job. It runs its files one at a time, because wp-env cannot run two commands at once in one folder | A running site |
+| `npm run test:site` | Resets the site three times and checks it is back to the known set, runs the integration runner against it, and checks that the site refuses `tests/` and `vendor/` over HTTP. CI runs it in the WordPress job. It runs its files one at a time, because wp-env cannot run two commands at once in one folder | A running site |
 | `npm run contract:test` | Resets the site, then runs the contract tests against it, held to `tests/contract/not-yet-served.txt` | A running site |
 
-Run `composer check` and `npm run check:contract` before you say a change is finished.
+Run `composer check`, `npm run check:contract` and `npm run test:bin` before you say a change is finished.
 
 ## Files you never edit by hand
 
@@ -139,7 +141,7 @@ Each of these comes from the Architecture rules, Permissions or Multisite sectio
 
 - The behaviour in the brief exists, and each rule the brief cites from the spec has a test.
 - For every route touched, tests show the refusals: nobody signed in, a member without the capability, and a member of another org, including an id swapped inside the request body. The Denial tests table in the core spec lists the cases, and rule 4 of the contract says when the answer is 401, 403 or 404.
-- `composer check` and `npm run check:contract` pass, and you ran them. So do the integration and contract tests, where the session can run them.
+- `composer check`, `npm run check:contract` and `npm run test:bin` pass, and you ran them. So do the integration and contract tests, where the session can run them.
 - No file from the never-edit list changed, unless the brief is a contract sync.
 - The pull request says what was built, what was not, which checks ran and which could not, and every choice you made that the spec did not make.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Puts the local WordPress back to the known set of callers and records.
 //
-// The test addon never deletes Capstan's records. So the reset is done from outside WordPress, in two steps:
+// No plugin, the core included, holds code that empties Capstan's records for a test. So the reset is done from outside WordPress, in two steps:
 //
 //   1. `wp-env reset` empties the site's database, installs WordPress again and activates the four
 //      plugins. Capstan then upgrades from nothing, the first time WordPress loads.

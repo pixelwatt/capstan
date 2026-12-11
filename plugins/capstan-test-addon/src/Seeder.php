@@ -15,7 +15,8 @@ use Capstan\TestAddon\Fixtures\Known;
 /**
  * Adds the known set of callers and records to a site, once.
  *
- * The test addon never deletes Capstan's records, so the seed is half of a reset and never the whole of one.
+ * No plugin, the core included, holds code that empties Capstan's records for a test, so the seed is
+ * half of a reset and never the whole of one.
  * The test site's database is emptied from outside WordPress, Capstan upgrades from nothing, and
  * then this adds the known set. It therefore only ever runs on a site that holds none of the
  * records it makes: it refuses on a site that holds records it did not make, and on a site it has

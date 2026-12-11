@@ -139,4 +139,25 @@ final class SessionsTest extends TestCase {
 
 		$this->assertSame( 0, get_current_user_id() );
 	}
+
+	/**
+	 * Choice 10 of #22, follow-up 4 of its review (issue #23): a session lasts an hour. The cookie and
+	 * the session WordPress keeps for it both end an hour after it was started, so headers that reach a
+	 * log are no use for long, and a run of the contract tests does not outlive them.
+	 */
+	public function test_a_session_lasts_an_hour(): void {
+		$before  = time();
+		$headers = Sessions::start( $this->user );
+		$after   = time();
+
+		$parts = wp_parse_auth_cookie( $this->cookie( $headers ), 'logged_in' );
+		$this->assertIsArray( $parts );
+		$expiration = (int) $parts['expiration'];
+		$this->assertGreaterThanOrEqual( $before + HOUR_IN_SECONDS, $expiration, 'The cookie lasts an hour.' );
+		$this->assertLessThanOrEqual( $after + HOUR_IN_SECONDS, $expiration, 'The cookie lasts no more than an hour.' );
+
+		$session = \WP_Session_Tokens::get_instance( $this->user->ID )->get( $parts['token'] );
+		$this->assertIsArray( $session );
+		$this->assertSame( $expiration, (int) $session['expiration'], 'The session WordPress keeps ends with the cookie.' );
+	}
 }

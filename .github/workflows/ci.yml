@@ -59,12 +59,14 @@ jobs:
 
   unit:
     name: Unit tests, PHP ${{ matrix.php }}
+    # Every version from the floor to the newest release: those from 8.1 up that WordPress's
+    # compatibility table lists as compatible with some WordPress, as the Versions to test job read them.
+    needs: matrix
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        # Every version from the floor to the newest release.
-        php: ['8.1', '8.2', '8.3', '8.4', '8.5', '8.6']
+        php: ${{ fromJSON(needs.matrix.outputs.php) }}
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -78,8 +80,13 @@ jobs:
   matrix:
     name: Versions to test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To open an issue when the copy of the compatibility table stood in for the page.
+      issues: write
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
+      php: ${{ steps.matrix.outputs.php }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -87,10 +94,41 @@ jobs:
           node-version: 22
       # Every PHP version on the newest WordPress, and each older WordPress on PHP 8.1 and on the
       # newest PHP that WordPress lists as compatible with it. Each on a single site and on multisite.
-      # The releases and the compatibility table are read from WordPress.org now, so this job fails
-      # when WordPress.org cannot be read.
+      # The PHP versions are those from 8.1 up that the compatibility table lists as compatible with
+      # some WordPress. The releases and the
+      # table are read from WordPress.org now, and this job fails when the releases cannot be read.
+      # When the table cannot be read or used, the copy in bin/php-compatibility.json stands in,
+      # with a warning, and the job fails only if the copy lacks what the matrix needs.
       - id: matrix
         run: node bin/ci-matrix.mjs
+      # Issue #23: unless one is open already. Where the token cannot open an issue, as on a pull
+      # request from a fork, the warning the step above wrote is enough, so this step never fails.
+      - name: Open an issue when the copy stood in for the compatibility page
+        if: steps.matrix.outputs.fallback != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REASON: ${{ steps.matrix.outputs.fallback }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="CI could not read WordPress's compatibility page"
+          # Every open issue, read from the issues themselves. A --search reads GitHub's search index,
+          # which lags behind an issue just opened, so two runs could each open one.
+          if ! found="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 1000 --json title --jq '.[].title')"; then
+            echo "This job could not list the issues, so it opened none. The warning above stands."
+            exit 0
+          fi
+          if printf '%s\n' "$found" | grep -Fxq "$title"; then
+            echo "An issue titled \"$title\" is open already."
+            exit 0
+          fi
+          body="$(printf '%s\n\n%s\n\n%s\n\n%s\n' \
+            "The Versions to test job could not use WordPress's PHP compatibility page, so it worked out the matrix from the copy of the table in \`bin/php-compatibility.json\`." \
+            "$REASON" \
+            "The run: $RUN" \
+            "If the page was only out of reach, close this issue once CI reads it again. If the reason above is about the page's table, \`bin/ci-matrix.mjs\` needs to follow the page, in a pull request, before the copy is refreshed. \`npm run ci:refresh-compatibility\` refuses to write a copy that today's matrix cannot be made from, and says why. Never edit the copy by hand.")"
+          if ! gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"; then
+            echo "This job's token cannot open an issue, as on a pull request from a fork. The warning above stands."
+          fi
 
   wordpress:
     name: WordPress ${{ matrix.name }}
@@ -154,9 +192,10 @@ jobs:
         env:
           SITE: ${{ matrix.site }}
         run: npm run "test:integration:$SITE"
-      # The reset puts the site back to the same known set, and removes what a run left behind. And
-      # the integration step fails a run in which no test ran, against this WordPress.
-      - name: The reset, and the integration runner
+      # The reset puts the site back to the same known set, and removes what a run left behind. The
+      # integration step fails a run in which no test ran, against this WordPress. And the site
+      # refuses every request for tests/ and vendor/, which wp-env mounts below its web root.
+      - name: The site tests
         run: npm run test:site
       # Resets the site to the known callers and records, then runs the contract's suite over HTTP.
       # tests/contract/not-yet-served.txt names the test files the site cannot pass yet.
